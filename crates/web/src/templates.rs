@@ -967,7 +967,7 @@ pub(crate) async fn render_spa_template(
 fn spa_content_security_policy(nonce: &str) -> String {
     format!(
         "default-src 'self'; \
-         script-src 'self' 'nonce-{nonce}' 'wasm-unsafe-eval' blob:; \
+         script-src 'self' 'nonce-{nonce}' blob:; \
          style-src 'self' 'unsafe-inline'; \
          img-src 'self' data: blob: https:; \
          media-src 'self' data: blob: https:; \
@@ -1116,7 +1116,7 @@ mod tests {
         let csp = spa_content_security_policy("test-nonce");
         assert!(csp.contains("img-src 'self' data: blob: https:;"));
         assert!(csp.contains("media-src 'self' data: blob: https:;"));
-        assert!(csp.contains("script-src 'self' 'nonce-test-nonce'"));
+        assert!(csp.contains("script-src 'self' 'nonce-test-nonce' blob:;"));
         assert!(csp.contains("object-src 'none'"));
         assert!(csp.contains("frame-ancestors 'none'"));
     }

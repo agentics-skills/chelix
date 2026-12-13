@@ -354,7 +354,7 @@ an independent command-highlighting worker during startup. A new node receives
 its initial Shiki markup on the main thread; subsequent changes enter a FIFO
 queue with one active job and the latest pending text for each node. The last
 completed markup remains visible until the next result is applied. The worker
-uses Oniguruma, the bash grammar, and the github-light/github-dark themes.
+uses the JavaScript RegExp engine, the bash grammar, and the github-light/github-dark themes.
 Vite emits its module worker and imports relative to the versioned asset bundle.
 
 Main highlighter initialization and grammar-load promises retain their results,

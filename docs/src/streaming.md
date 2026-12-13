@@ -328,7 +328,7 @@ The first highlight of a command node uses the main-thread highlighter;
 subsequent text changes use one active worker job and a FIFO queue of the latest
 pending value per node. Completed results replace the retained node's markup
 in request order. Main-thread and worker command highlighting use the same bash
-grammar, Oniguruma engine, and github-light/github-dark themes.
+grammar, JavaScript RegExp engine, and github-light/github-dark themes.
 
 A Markdown grammar or block failure is reported for that decoration. A command
 highlighting failure stops its worker and publishes an error in active, pending,
