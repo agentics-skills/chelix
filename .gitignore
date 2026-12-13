@@ -21,7 +21,6 @@ crates/web/src/assets/dist/
 crates/web/src/assets/css/style.css
 crates/web/src/assets/style.css
 crates/web/src/assets/sw.js
-crates/web/src/assets/js/vendor/shiki.mjs
 
 # Local validation cache
 .local-validate-ok

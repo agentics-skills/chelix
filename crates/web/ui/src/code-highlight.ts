@@ -30,12 +30,12 @@ export function initHighlighter(): Promise<Highlighter> {
 	if (!highlighterInitPromise) {
 		highlighterInitPromise = (async () => {
 			try {
-				const shiki = await import("shiki");
-				const instance = await shiki.createHighlighter({
+				const { createHighlighter } = await import("./shiki-highlighter");
+				const instance = await createHighlighter({
 					themes: ["github-dark", "github-light"],
 					langs: [],
 				});
-				bundledLanguages = new Set(Object.keys(shiki.bundledLanguages));
+				bundledLanguages = new Set(Object.keys(instance.getBundledLanguages()));
 				highlighter = instance;
 				return instance;
 			} catch (error) {

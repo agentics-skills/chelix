@@ -1,5 +1,5 @@
 import { createHighlighterCore } from "shiki/core";
-import { createOnigurumaEngine } from "shiki/engine/oniguruma";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import bash from "shiki/langs/bash.mjs";
 import githubDark from "shiki/themes/github-dark.mjs";
 import githubLight from "shiki/themes/github-light.mjs";
@@ -17,7 +17,7 @@ function fail(error: unknown): void {
 void createHighlighterCore({
 	themes: [githubDark, githubLight],
 	langs: [bash],
-	engine: createOnigurumaEngine(import("shiki/wasm")),
+	engine: createJavaScriptRegexEngine(),
 })
 	.then((highlighter) => {
 		self.onmessage = ({ data }: MessageEvent<CommandHighlightRequest>) => {
