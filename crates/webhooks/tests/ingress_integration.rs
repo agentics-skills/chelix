@@ -7,7 +7,7 @@
 
 use {
     axum::http::HeaderMap,
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     sha2::Sha256,
     sqlx::SqlitePool,
 };

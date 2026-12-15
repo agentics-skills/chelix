@@ -1,9 +1,10 @@
 [package]
-description          = "DuckDuckGo web search tool for Chelix"
-edition.workspace    = true
-name                 = "chelix-duckduckgo"
-repository.workspace = true
-version.workspace    = true
+description            = "DuckDuckGo web search tool for Chelix"
+edition.workspace      = true
+name                   = "chelix-duckduckgo"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { optional = true, workspace = true }

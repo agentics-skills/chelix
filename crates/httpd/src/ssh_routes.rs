@@ -544,7 +544,7 @@ async fn generate_ssh_key_material(
         ));
     }
 
-    let private_key = SecretString::new(tokio::fs::read_to_string(&key_path).await?);
+    let private_key = SecretString::from(tokio::fs::read_to_string(&key_path).await?);
     let public_key: String = tokio::fs::read_to_string(key_path.with_extension("pub")).await?;
     let fingerprint = ssh_keygen_fingerprint(&key_path).await?;
     Ok((private_key, public_key.trim().to_string(), fingerprint))
@@ -610,7 +610,7 @@ async fn inspect_imported_private_key(
     }
 
     let fingerprint = ssh_keygen_fingerprint(&key_path).await?;
-    let decrypted_private_key = SecretString::new(tokio::fs::read_to_string(&key_path).await?);
+    let decrypted_private_key = SecretString::from(tokio::fs::read_to_string(&key_path).await?);
     let public_key = String::from_utf8(public_output.stdout)
         .map_err(|e| crate::Error::Ssh(e.to_string()))?
         .trim()
@@ -855,8 +855,8 @@ mod tests {
         assert!(output.status.success());
 
         let private_key = tokio::fs::read_to_string(&key_path).await.unwrap();
-        let private_key = SecretString::new(private_key);
-        let passphrase = SecretString::new("correct horse battery staple".to_string());
+        let private_key = SecretString::from(private_key);
+        let passphrase = SecretString::from("correct horse battery staple");
         let (decrypted_private_key, public_key, fingerprint) =
             inspect_imported_private_key(&private_key, Some(&passphrase))
                 .await

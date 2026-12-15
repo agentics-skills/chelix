@@ -11,7 +11,7 @@ use {
     },
     chelix_providers::ProviderRegistry,
     chelix_service_traits::{NoopProviderSetupService, ProviderSetupService},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     std::{collections::HashMap, sync::Arc},
     tokio::sync::RwLock,
 };
@@ -77,7 +77,7 @@ async fn remove_key_rejects_missing_params() {
 async fn remove_key_rejects_provider_alias_used_by_configured_agent_before_mutation() {
     let mut config = ProvidersConfig::default();
     config.providers.insert("openai".into(), ProviderEntry {
-        api_key: Some(Secret::new("sk-test".into())),
+        api_key: Some(SecretString::from("sk-test")),
         base_url: Some("https://api.example.invalid/v1".into()),
         models: complete_model_map(&["gpt-5"]),
         alias: Some("oai".into()),
@@ -173,7 +173,7 @@ async fn available_includes_configured_openai_compatible_provider_outside_offere
         .providers
         .insert("openrouter-ai".into(), ProviderEntry {
             enabled: true,
-            api_key: Some(Secret::new("sk-test".into())),
+            api_key: Some(SecretString::from("sk-test")),
             base_url: Some("https://openrouter.ai/api/v1".into()),
             models: complete_model_map(&["gpt-5.2"]),
             ..Default::default()
@@ -284,10 +284,7 @@ async fn save_key_configures_declared_openai_compatible_provider_without_mutatin
         .expect("saved custom provider credentials")
         .clone();
     assert_eq!(
-        saved
-            .api_key
-            .as_ref()
-            .map(|key| key.expose_secret().as_str()),
+        saved.api_key.as_ref().map(|key| key.expose_secret()),
         Some("sk-compatible")
     );
     assert_eq!(
@@ -369,7 +366,7 @@ async fn save_key_rejects_invalid_candidate_before_mutating_state() {
 async fn set_model_preferences_replaces_unique_raw_priority_without_mutating_registry() {
     let mut config = ProvidersConfig::default();
     config.providers.insert("openai".into(), ProviderEntry {
-        api_key: Some(Secret::new("sk-test".into())),
+        api_key: Some(SecretString::from("sk-test")),
         base_url: Some("https://api.example.invalid/v1".into()),
         models: complete_model_map(&["gpt-5", "gpt-4o"]),
         ..Default::default()
@@ -407,7 +404,7 @@ async fn set_model_preferences_rejects_ambiguous_raw_priority_without_mutating_o
     let mut config = ProvidersConfig::default();
     for provider in ["openai", "openrouter"] {
         config.providers.insert(provider.into(), ProviderEntry {
-            api_key: Some(Secret::new(format!("{provider}-key"))),
+            api_key: Some(SecretString::from(format!("{provider}-key"))),
             base_url: Some("https://api.example.invalid/v1".into()),
             models: complete_model_map(&["shared-model"]),
             ..Default::default()
@@ -443,7 +440,7 @@ async fn set_model_preferences_rejects_ambiguous_raw_priority_without_mutating_o
 async fn set_model_preferences_rejects_noncanonical_model_without_mutating_order() {
     let mut config = ProvidersConfig::default();
     config.providers.insert("openai".into(), ProviderEntry {
-        api_key: Some(Secret::new("sk-test".into())),
+        api_key: Some(SecretString::from("sk-test")),
         base_url: Some("https://api.example.invalid/v1".into()),
         models: complete_model_map(&["gpt-5"]),
         ..Default::default()

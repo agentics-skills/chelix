@@ -22,9 +22,11 @@
         pkgs = import nixpkgs {
           inherit system overlays;
         };
-        nightly = "2026-07-30";
-
-        rustToolchain = pkgs.rust-bin.nightly.${nightly}.default;
+        channel = (builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain.channel;
+        rustToolchain = pkgs.rust-bin.stable.${channel}.minimal.override {
+          extensions = ["clippy" "rust-docs"];
+          enableLibsecret = pkgs.stdenv.hostPlatform.isLinux;
+        };
 
         rustPlatform = pkgs.makeRustPlatform {
           cargo = rustToolchain;
@@ -65,7 +67,8 @@
 
         devShells.default = pkgs.mkShell {
           buildInputs = with pkgs; [
-            pkgs.rust-bin.nightly.${nightly}.default
+            rustToolchain
+            rust-bin.nightly."2026-07-30".rustfmt
             rust-analyzer
             cmake
             perl

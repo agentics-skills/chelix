@@ -52,7 +52,7 @@ mod tests {
         chelix_config::schema::{
             ModelConfigMap, ModelModality, PartialModelMetadata, ProviderEntry,
         },
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     fn model_metadata() -> PartialModelMetadata {
@@ -83,7 +83,7 @@ mod tests {
         assert!(!has_explicit_provider_settings(&empty));
 
         empty.providers.insert("openai".into(), ProviderEntry {
-            api_key: Some(Secret::new("sk-test".into())),
+            api_key: Some(SecretString::from("sk-test")),
             ..Default::default()
         });
         assert!(has_explicit_provider_settings(&empty));

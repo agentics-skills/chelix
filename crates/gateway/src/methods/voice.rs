@@ -1134,7 +1134,7 @@ fn apply_voice_provider_toggle(
 
 #[cfg(test)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     fn test_voice_provider(id: VoiceProviderId) -> VoiceProviderInfo {
         let meta = id.meta();
@@ -1216,7 +1216,7 @@ mod tests {
         let mut config = chelix_config::ChelixConfig::default();
         config.voice.stt.enabled = true;
         config.voice.stt.provider = Some(VoiceSttProvider::Whisper);
-        config.voice.stt.whisper.api_key = Some(Secret::new("test-whisper-key".to_string()));
+        config.voice.stt.whisper.api_key = Some(SecretString::from("test-whisper-key"));
 
         let detected = detect_voice_providers(&config).await;
         let Some(stt) = detected["stt"].as_array() else {
@@ -1234,7 +1234,7 @@ mod tests {
         let mut config = chelix_config::ChelixConfig::default();
         config.voice.stt.enabled = true;
         config.voice.stt.provider = None;
-        config.voice.stt.whisper.api_key = Some(Secret::new("test-whisper-key".to_string()));
+        config.voice.stt.whisper.api_key = Some(SecretString::from("test-whisper-key"));
 
         let detected = detect_voice_providers(&config).await;
         let Some(stt) = detected["stt"].as_array() else {

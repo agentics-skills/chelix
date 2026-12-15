@@ -1,9 +1,10 @@
 [package]
-description          = "Context7 API tool set for Chelix"
-edition.workspace    = true
-name                 = "chelix-context7"
-repository.workspace = true
-version.workspace    = true
+description            = "Context7 API tool set for Chelix"
+edition.workspace      = true
+name                   = "chelix-context7"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { optional = true, workspace = true }

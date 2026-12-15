@@ -271,7 +271,6 @@ impl GoogleSearchTool {
         let api_key = token
             .as_ref()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
@@ -280,7 +279,6 @@ impl GoogleSearchTool {
         let engine_id = engine_id
             .as_ref()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| {
@@ -400,7 +398,7 @@ mod tests {
         super::*,
         chelix_agents::test_support::ConfigFixture,
         chelix_config::{ChelixConfig, schema::GoogleConfig},
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     pub(super) async fn fixture(provider: GoogleConfig) -> ConfigFixture {
@@ -432,7 +430,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.google.token = Some(Secret::new("key".into()));
+                config.tools.google.token = Some(SecretString::from("key"));
                 Ok(())
             })
             .await
@@ -458,8 +456,8 @@ mod tests {
             .with_status(200).with_body(r#"{"items":[{"title":"Docs","link":"https://example.org","snippet":"Guide"}],"searchInformation":{"totalResults":"42"},"queries":{"nextPage":[{"startIndex":6}]}}"#)
             .create_async().await;
         let fixture = fixture(GoogleConfig {
-            token: Some(Secret::new("private-key".into())),
-            engine_id: Some(Secret::new("engine".into())),
+            token: Some(SecretString::from("private-key")),
+            engine_id: Some(SecretString::from("engine")),
             request_timeout_secs: 10,
         })
         .await;
@@ -500,8 +498,8 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(GoogleConfig {
-            token: Some(Secret::new("private-key".into())),
-            engine_id: Some(Secret::new("engine".into())),
+            token: Some(SecretString::from("private-key")),
+            engine_id: Some(SecretString::from("engine")),
             request_timeout_secs: 10,
         })
         .await;
@@ -538,8 +536,8 @@ mod tests {
             .unwrap_or_else(|error| panic!("address failed: {error}"));
         drop(listener);
         let fixture = fixture(GoogleConfig {
-            token: Some(Secret::new("google-secret-key-7f3a".into())),
-            engine_id: Some(Secret::new("engine-secret-id-91c2".into())),
+            token: Some(SecretString::from("google-secret-key-7f3a")),
+            engine_id: Some(SecretString::from("engine-secret-id-91c2")),
             request_timeout_secs: 1,
         })
         .await;

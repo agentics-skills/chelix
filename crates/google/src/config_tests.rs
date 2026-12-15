@@ -1,7 +1,7 @@
 use {
     super::{tests::fixture, *},
     chelix_config::schema::GoogleConfig,
-    secrecy::Secret,
+    secrecy::SecretString,
     std::sync::atomic::{AtomicUsize, Ordering},
     tokio::sync::Notify,
 };
@@ -9,8 +9,8 @@ use {
 async fn update(config: &ConfigService, key: &'static str, timeout: u64) -> anyhow::Result<()> {
     config
         .update(move |config| {
-            config.tools.google.token = Some(Secret::new(key.into()));
-            config.tools.google.engine_id = Some(Secret::new(format!("{key}-engine")));
+            config.tools.google.token = Some(SecretString::from(key));
+            config.tools.google.engine_id = Some(SecretString::from(format!("{key}-engine")));
             config.tools.google.request_timeout_secs = timeout;
             Ok(())
         })
@@ -22,8 +22,8 @@ async fn update(config: &ConfigService, key: &'static str, timeout: u64) -> anyh
 async fn next_http_uses_current_credentials_and_timeout_while_built_request_keeps_its_values()
 -> anyhow::Result<()> {
     let fixture = fixture(GoogleConfig {
-        token: Some(Secret::new(" old-key ".into())),
-        engine_id: Some(Secret::new(" old-key-engine ".into())),
+        token: Some(SecretString::from(" old-key ")),
+        engine_id: Some(SecretString::from(" old-key-engine ")),
         request_timeout_secs: 10,
     })
     .await;
@@ -78,8 +78,8 @@ async fn next_http_uses_current_credentials_and_timeout_while_built_request_keep
 #[tokio::test]
 async fn retry_reads_new_credentials_before_waiting_at_the_gate() -> anyhow::Result<()> {
     let fixture = fixture(GoogleConfig {
-        token: Some(Secret::new(" old-key ".into())),
-        engine_id: Some(Secret::new(" old-key-engine ".into())),
+        token: Some(SecretString::from(" old-key ")),
+        engine_id: Some(SecretString::from(" old-key-engine ")),
         request_timeout_secs: 10,
     })
     .await;
@@ -145,8 +145,8 @@ async fn timeout_errors_keep_the_duration_selected_before_config_update() -> any
     };
 
     let fixture = fixture(GoogleConfig {
-        token: Some(Secret::new(" old-key ".into())),
-        engine_id: Some(Secret::new(" old-key-engine ".into())),
+        token: Some(SecretString::from(" old-key ")),
+        engine_id: Some(SecretString::from(" old-key-engine ")),
         request_timeout_secs: 10,
     })
     .await;

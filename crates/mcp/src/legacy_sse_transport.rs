@@ -18,7 +18,7 @@ use std::{
 
 use {
     reqwest::{Client, header::HeaderMap},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio::sync::RwLock,
     tracing::{debug, info, warn},
     url::Url,
@@ -42,7 +42,7 @@ const SSE_ENDPOINT_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct LegacySseTransport {
     client: Client,
     /// The SSE endpoint URL (where we GET to discover the message URL).
-    sse_url: Secret<String>,
+    sse_url: SecretString,
     display_url: String,
     default_headers: HeaderMap,
     next_id: AtomicU64,
@@ -61,7 +61,7 @@ impl LegacySseTransport {
         let remote = ResolvedRemoteConfig::from_server_config(
             &crate::registry::McpServerConfig {
                 transport: crate::registry::TransportType::Sse,
-                url: Some(Secret::new(url.to_string())),
+                url: Some(SecretString::from(url)),
                 ..Default::default()
             },
             &std::collections::HashMap::new(),
@@ -80,7 +80,7 @@ impl LegacySseTransport {
 
         Ok(Arc::new(Self {
             client,
-            sse_url: Secret::new(remote.request_url().to_string()),
+            sse_url: SecretString::from(remote.request_url()),
             display_url: remote.display_url().to_string(),
             default_headers: remote.headers().clone(),
             next_id: AtomicU64::new(1),
@@ -102,7 +102,7 @@ impl LegacySseTransport {
 
         Ok(Arc::new(Self {
             client,
-            sse_url: Secret::new(remote.request_url().to_string()),
+            sse_url: SecretString::from(remote.request_url()),
             display_url: remote.display_url().to_string(),
             default_headers: remote.headers().clone(),
             next_id: AtomicU64::new(1),
@@ -217,7 +217,7 @@ impl LegacySseTransport {
         Ok(endpoint)
     }
 
-    async fn get_auth_token(&self) -> Result<Option<Secret<String>>> {
+    async fn get_auth_token(&self) -> Result<Option<SecretString>> {
         match &self.auth {
             Some(auth) => auth.access_token().await,
             None => Ok(None),

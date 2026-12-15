@@ -135,7 +135,7 @@ impl ManagedToolsService {
             .map(|variable| {
                 Ok(chelix_protocol::ToolsServiceEnvVar {
                     key: variable.key,
-                    value: variable.value.expose_secret().clone(),
+                    value: variable.value.expose_secret().to_owned(),
                     secret: variable.secret,
                 })
             })

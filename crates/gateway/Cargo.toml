@@ -1,8 +1,9 @@
 [package]
-edition.workspace    = true
-name                 = "chelix-gateway"
-repository.workspace = true
-version.workspace    = true
+edition.workspace      = true
+name                   = "chelix-gateway"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                  = { workspace = true }
@@ -50,6 +51,7 @@ chelix-webhooks         = { workspace = true }
 chrono                  = { features = ["serde"], optional = true, workspace = true }
 flate2                  = { workspace = true }
 futures                 = { workspace = true }
+hex                     = { workspace = true }
 hostname                = { workspace = true }
 mdns-sd                 = { optional = true, workspace = true }
 p256                    = { features = ["ecdsa"], optional = true, workspace = true }

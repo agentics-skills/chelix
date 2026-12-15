@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-telephony"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-telephony"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow          = { workspace = true }

@@ -97,7 +97,6 @@ impl FeloSearchTool {
         let token = token
             .as_ref()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .map(str::trim)
             .filter(|token| !token.is_empty())
             .ok_or_else(|| anyhow::anyhow!("Felo API key is not configured in tools.felo.token"))?;
@@ -290,7 +289,7 @@ mod tests {
         super::*,
         chelix_agents::test_support::ConfigFixture,
         chelix_config::{ChelixConfig, schema::FeloConfig},
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     pub(super) async fn fixture(provider: FeloConfig) -> ConfigFixture {
@@ -303,7 +302,7 @@ mod tests {
 
     async fn config() -> ConfigFixture {
         fixture(FeloConfig {
-            token: Some(Secret::new("test-key".to_owned())),
+            token: Some(SecretString::from("test-key")),
             request_timeout_secs: 10,
         })
         .await

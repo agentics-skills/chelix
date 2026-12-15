@@ -1,8 +1,9 @@
 [package]
-edition.workspace    = true
-name                 = "chelix-web"
-repository.workspace = true
-version.workspace    = true
+edition.workspace      = true
+name                   = "chelix-web"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 askama                = { workspace = true }

@@ -16,8 +16,8 @@ For security issues, do not open a public issue. Follow `SECURITY.md` instead.
 
 Prerequisites:
 
-- Rust toolchain (stable)
-- `rustup` with the nightly pinned in `rust-toolchain.toml` available
+- Rust 1.100.1 for builds and Clippy, pinned in `rust-toolchain.toml` and used by the Nix devShell
+- `rustup` for formatting: install `rustup toolchain install nightly-2026-07-30 --profile minimal --component rustfmt` and run `cargo +nightly-2026-07-30 fmt --all` in a rustup environment. For editor integration, use `rustup run nightly-2026-07-30 rustfmt`.
 - `just` task runner
 - `git-cliff` changelog generator
 - Node.js (for web UI builds)

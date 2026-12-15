@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use secrecy::{ExposeSecret, Secret};
+use secrecy::{ExposeSecret, SecretString};
 
 /// Rotation state for the last configured priority list.
 #[derive(Default)]
@@ -12,7 +12,7 @@ pub(crate) struct Context7Tokens {
 
 #[derive(Default)]
 struct RotationState {
-    tokens: Vec<Secret<String>>,
+    tokens: Vec<SecretString>,
     index: usize,
     generation: u64,
 }
@@ -21,9 +21,9 @@ impl Context7Tokens {
     /// Select an owned token from the freshly read list, resetting changed lists.
     pub(crate) fn select(
         &self,
-        tokens: Vec<Secret<String>>,
+        tokens: Vec<SecretString>,
         rotate: bool,
-    ) -> (Option<Secret<String>>, usize, u64) {
+    ) -> (Option<SecretString>, usize, u64) {
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         let unchanged = state.tokens.len() == tokens.len()
             && state
@@ -50,10 +50,10 @@ impl Context7Tokens {
 mod tests {
     use super::*;
 
-    fn tokens(values: &[&str]) -> Vec<Secret<String>> {
+    fn tokens(values: &[&str]) -> Vec<SecretString> {
         values
             .iter()
-            .map(|value| Secret::new((*value).to_string()))
+            .map(|value| SecretString::from(*value))
             .collect()
     }
 
@@ -64,19 +64,13 @@ mod tests {
             rotation.select(tokens(&["first", "second"]), false);
         assert_eq!(count, 2);
         assert_eq!(
-            first
-                .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            first.as_ref().map(ExposeSecret::expose_secret),
             Some("first")
         );
         let (second, _, generation) = rotation.select(tokens(&["first", "second"]), true);
         assert_eq!(generation, initial_generation);
         assert_eq!(
-            second
-                .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            second.as_ref().map(ExposeSecret::expose_secret),
             Some("second")
         );
 
@@ -85,27 +79,18 @@ mod tests {
         assert_ne!(changed_generation, initial_generation);
         assert_eq!(count, 3);
         assert_eq!(
-            changed
-                .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            changed.as_ref().map(ExposeSecret::expose_secret),
             Some("third")
         );
         let (reordered, _, reordered_generation) =
             rotation.select(tokens(&["second", "first", "third"]), true);
         assert_ne!(reordered_generation, changed_generation);
         assert_eq!(
-            reordered
-                .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            reordered.as_ref().map(ExposeSecret::expose_secret),
             Some("second")
         );
         assert_eq!(
-            first
-                .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            first.as_ref().map(ExposeSecret::expose_secret),
             Some("first")
         );
 

@@ -72,11 +72,7 @@ pub fn needs_optimization(data: &[u8], max_dimension: u32) -> Result<bool> {
 
     // Check dimensions
     let meta = get_image_metadata(data)?;
-    if meta.width > max_dimension || meta.height > max_dimension {
-        return Ok(true);
-    }
-
-    Ok(false)
+    Ok(meta.width > max_dimension || meta.height > max_dimension)
 }
 
 /// Resize image to fit within max dimensions while preserving aspect ratio.

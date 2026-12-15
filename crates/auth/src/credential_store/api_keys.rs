@@ -17,7 +17,7 @@ impl CredentialStore {
         let raw_key = format!("mk_{}", generate_token());
         let prefix = &raw_key[..raw_key.len().min(11)];
         let salt = generate_token();
-        let hash = hmac_sha256_hex(&raw_key, &salt);
+        let hash = hmac_sha256_hex(&raw_key, &salt)?;
 
         let scopes_json = scopes
             .filter(|s| !s.is_empty())
@@ -84,7 +84,7 @@ impl CredentialStore {
 
         for (key_id, stored_hash, scopes_json, salt) in rows {
             let matches = if let Some(ref s) = salt {
-                hmac_sha256_hex(raw_key, s) == stored_hash
+                hmac_sha256_hex(raw_key, s)? == stored_hash
             } else {
                 sha256_hex(raw_key) == stored_hash
             };

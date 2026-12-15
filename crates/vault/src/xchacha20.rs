@@ -1,11 +1,12 @@
 //! XChaCha20-Poly1305 implementation of the [`Cipher`] trait.
 
-#[allow(deprecated)] // upstream generic-array 0.x deprecation
-use chacha20poly1305::{
-    XChaCha20Poly1305, XNonce,
-    aead::{Aead, KeyInit, Payload},
+use {
+    chacha20poly1305::{
+        XChaCha20Poly1305, XNonce,
+        aead::{Aead, KeyInit, Payload},
+    },
+    rand::Rng,
 };
-use rand::Rng;
 
 use crate::{error::VaultError, traits::Cipher};
 
@@ -25,16 +26,15 @@ impl Cipher for XChaCha20Poly1305Cipher {
         VERSION_TAG
     }
 
-    #[allow(deprecated)]
     fn encrypt(&self, key: &[u8; 32], plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, VaultError> {
         let cipher = XChaCha20Poly1305::new(key.into());
 
         let mut nonce_bytes = [0u8; NONCE_LEN];
         rand::rng().fill_bytes(&mut nonce_bytes);
-        let nonce = XNonce::from_slice(&nonce_bytes);
+        let nonce = XNonce::from(nonce_bytes);
 
         let ciphertext = cipher
-            .encrypt(nonce, Payload {
+            .encrypt(&nonce, Payload {
                 msg: plaintext,
                 aad,
             })
@@ -46,23 +46,20 @@ impl Cipher for XChaCha20Poly1305Cipher {
         Ok(result)
     }
 
-    #[allow(deprecated)]
     fn decrypt(
         &self,
         key: &[u8; 32],
         ciphertext: &[u8],
         aad: &[u8],
     ) -> Result<Vec<u8>, VaultError> {
-        if ciphertext.len() < NONCE_LEN + 16 {
-            return Err(VaultError::CipherError("ciphertext too short".to_string()));
-        }
-
-        let (nonce_bytes, ct) = ciphertext.split_at(NONCE_LEN);
-        let nonce = XNonce::from_slice(nonce_bytes);
+        let (nonce_bytes, ct) = ciphertext
+            .split_first_chunk::<NONCE_LEN>()
+            .filter(|(_, ct)| ct.len() >= 16)
+            .ok_or_else(|| VaultError::CipherError("ciphertext too short".to_string()))?;
         let cipher = XChaCha20Poly1305::new(key.into());
 
         cipher
-            .decrypt(nonce, Payload { msg: ct, aad })
+            .decrypt(nonce_bytes.into(), Payload { msg: ct, aad })
             .map_err(|e| VaultError::CipherError(e.to_string()))
     }
 }

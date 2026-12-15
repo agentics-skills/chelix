@@ -1,8 +1,9 @@
 [package]
-edition.workspace    = true
-name                 = "chelix-httpd"
-repository.workspace = true
-version.workspace    = true
+edition.workspace      = true
+name                   = "chelix-httpd"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { workspace = true }
@@ -31,6 +32,7 @@ chrono-tz             = { workspace = true }
 dashmap               = { workspace = true }
 futures               = { workspace = true }
 hostname              = { optional = true, workspace = true }
+http_encoding_headers = { workspace = true }
 ipnet                 = { workspace = true }
 reqwest               = { workspace = true }
 rustls                = { optional = true, workspace = true }
@@ -43,6 +45,7 @@ thiserror             = { workspace = true }
 time                  = { workspace = true }
 tokio                 = { workspace = true }
 tokio-util            = { workspace = true }
+tower                 = { features = ["util"], workspace = true }
 tower-http            = { features = ["catch-panic", "compression-gzip", "compression-zstd", "cors", "limit", "request-id", "sensitive-headers", "set-header", "trace"], workspace = true }
 tracing               = { workspace = true }
 url                   = { workspace = true }

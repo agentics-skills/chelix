@@ -6,7 +6,7 @@ Native Rust gateway with a required managed tools sidecar — sandboxed, secure,
 
 [![codecov](https://codecov.io/gh/agentics-skills/chelix/graph/badge.svg)](https://codecov.io/gh/agentics-skills/chelix)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-1.95%2B-orange.svg)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/Rust-1.100.1%2B-orange.svg)](https://www.rust-lang.org)
 
 [Installation](#installation) • [Architecture](#architecture--crate-map) • [Security](#security) • [Features](#features) • [How It Works](#how-it-works) • [Contributing](CONTRIBUTING.md)
 
@@ -78,7 +78,7 @@ Use `--no-default-features --features lightweight` for constrained devices (Rasp
 
 - **Small unsafe surface** — core agent/gateway code stays safe Rust; unsafe is isolated to Swift FFI boundaries
 - **Sandboxed execution** — Docker, Podman, and Apple Container with per-session isolation
-- **Secret handling** — `secrecy::Secret`, zeroed on drop, redacted from tool output
+- **Secret handling** — `secrecy::SecretString`, zeroed on drop, redacted from tool output
 - **Authentication** — password + passkey (WebAuthn), rate-limited, per-IP throttle
 - **SSRF protection** — DNS-resolved, blocks loopback/private/link-local
 - **Origin validation** — rejects cross-origin WebSocket upgrades

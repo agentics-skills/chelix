@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde_json::Value,
 };
 
@@ -83,7 +83,7 @@ pub fn parse_server_config(
             params
                 .get("url")
                 .and_then(|v| v.as_str())
-                .map(|value| Secret::new(value.to_string()))
+                .map(SecretString::from)
         }
     } else {
         existing.and_then(|cfg| cfg.url.clone())
@@ -142,7 +142,7 @@ pub fn parse_server_config(
             let client_secret = v
                 .get("client_secret")
                 .and_then(|val| val.as_str())
-                .map(|value| Secret::new(value.to_string()));
+                .map(SecretString::from);
             let auth_url = v
                 .get("auth_url")
                 .and_then(|val| val.as_str())
@@ -200,17 +200,17 @@ fn parse_string_map(value: &Value) -> HashMap<String, String> {
     serde_json::from_value(value.clone()).unwrap_or_default()
 }
 
-fn parse_secret_string_map(value: &Value) -> HashMap<String, Secret<String>> {
+fn parse_secret_string_map(value: &Value) -> HashMap<String, SecretString> {
     parse_string_map(value)
         .into_iter()
-        .map(|(key, value)| (key, Secret::new(value)))
+        .map(|(key, value)| (key, SecretString::from(value)))
         .collect()
 }
 
 fn parse_env_update(
     value: &Value,
-    existing: Option<&HashMap<String, Secret<String>>>,
-) -> HashMap<String, Secret<String>> {
+    existing: Option<&HashMap<String, SecretString>>,
+) -> HashMap<String, SecretString> {
     let updates = parse_secret_string_map(value);
     let Some(existing) = existing else {
         return updates;
@@ -261,7 +261,7 @@ mod tests {
         .unwrap_or_else(|error| panic!("server config parses: {error}"));
         assert_eq!(cfg.transport, TransportType::Sse);
         assert_eq!(
-            cfg.url.as_ref().map(|u| u.expose_secret().as_str()),
+            cfg.url.as_ref().map(|u| u.expose_secret()),
             Some("http://localhost:8080/mcp")
         );
     }
@@ -306,7 +306,7 @@ mod tests {
         .unwrap_or_else(|error| panic!("server config parses: {error}"));
         assert_eq!(cfg.transport, TransportType::StreamableHttp);
         assert_eq!(
-            cfg.url.as_ref().map(|u| u.expose_secret().as_str()),
+            cfg.url.as_ref().map(|u| u.expose_secret()),
             Some("http://localhost:8080/mcp")
         );
     }
@@ -334,12 +334,12 @@ mod tests {
             enabled: true,
             request_timeout_secs: None,
             transport: TransportType::Sse,
-            url: Some(Secret::new("http://example.com".to_string())),
+            url: Some(SecretString::from("http://example.com")),
             headers: {
                 let mut h = HashMap::new();
                 h.insert(
                     "Authorization".to_string(),
-                    Secret::new("Bearer old".to_string()),
+                    SecretString::from("Bearer old"),
                 );
                 h
             },
@@ -358,13 +358,11 @@ mod tests {
 
         assert_eq!(cfg.display_name, Some("Updated Server".to_string()));
         assert_eq!(
-            cfg.url.as_ref().map(|u| u.expose_secret().as_str()),
+            cfg.url.as_ref().map(|u| u.expose_secret()),
             Some("http://example.com")
         );
         assert_eq!(
-            cfg.headers
-                .get("Authorization")
-                .map(|h| h.expose_secret().as_str()),
+            cfg.headers.get("Authorization").map(|h| h.expose_secret()),
             Some("Bearer old")
         );
     }
@@ -378,11 +376,11 @@ mod tests {
             enabled: true,
             request_timeout_secs: None,
             transport: TransportType::Sse,
-            url: Some(Secret::new("http://example.com".to_string())),
+            url: Some(SecretString::from("http://example.com")),
             headers: HashMap::new(),
             oauth: Some(McpOAuthConfig {
                 client_id: "test-client".to_string(),
-                client_secret: Some(Secret::new("test-secret".to_string())),
+                client_secret: Some(SecretString::from("test-secret")),
                 auth_url: "http://auth.example.com".to_string(),
                 token_url: "http://token.example.com".to_string(),
                 scopes: vec!["read".to_string()],
@@ -407,8 +405,7 @@ mod tests {
             oauth
                 .client_secret
                 .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+                .map(ExposeSecret::expose_secret),
             Some("test-secret")
         );
         assert_eq!(oauth.scopes, vec!["read"]);
@@ -440,8 +437,7 @@ mod tests {
             oauth
                 .client_secret
                 .as_ref()
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+                .map(ExposeSecret::expose_secret),
             Some("test-secret")
         );
     }
@@ -455,11 +451,11 @@ mod tests {
             enabled: true,
             request_timeout_secs: None,
             transport: TransportType::Sse,
-            url: Some(Secret::new("http://example.com".to_string())),
+            url: Some(SecretString::from("http://example.com")),
             headers: {
                 let mut h = HashMap::new();
-                h.insert("X-Keep".to_string(), Secret::new("kept".to_string()));
-                h.insert("X-Replace".to_string(), Secret::new("old".to_string()));
+                h.insert("X-Keep".to_string(), SecretString::from("kept"));
+                h.insert("X-Replace".to_string(), SecretString::from("old"));
                 h
             },
             oauth: None,
@@ -478,9 +474,7 @@ mod tests {
         .unwrap_or_else(|error| panic!("server config parses: {error}"));
 
         assert_eq!(
-            cfg.headers
-                .get("X-Replace")
-                .map(|h| h.expose_secret().as_str()),
+            cfg.headers.get("X-Replace").map(|h| h.expose_secret()),
             Some("new")
         );
         // X-Keep should NOT be preserved — headers are fully replaced
@@ -496,12 +490,12 @@ mod tests {
             enabled: true,
             request_timeout_secs: None,
             transport: TransportType::Sse,
-            url: Some(Secret::new("http://example.com".to_string())),
+            url: Some(SecretString::from("http://example.com")),
             headers: {
                 let mut h = HashMap::new();
                 h.insert(
                     "Authorization".to_string(),
-                    Secret::new("Bearer old".to_string()),
+                    SecretString::from("Bearer old"),
                 );
                 h
             },
@@ -610,11 +604,8 @@ mod tests {
             command: "uvx".to_string(),
             args: vec!["mcp-server".to_string()],
             env: HashMap::from([
-                ("KEEP".to_string(), Secret::new("old-keep".to_string())),
-                (
-                    "REPLACE".to_string(),
-                    Secret::new("old-replace".to_string()),
-                ),
+                ("KEEP".to_string(), SecretString::from("old-keep")),
+                ("REPLACE".to_string(), SecretString::from("old-replace")),
             ]),
             enabled: true,
             request_timeout_secs: None,
@@ -636,17 +627,11 @@ mod tests {
         .unwrap_or_else(|error| panic!("server config parses: {error}"));
 
         assert_eq!(
-            cfg.env
-                .get("KEEP")
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            cfg.env.get("KEEP").map(ExposeSecret::expose_secret),
             Some("old-keep")
         );
         assert_eq!(
-            cfg.env
-                .get("REPLACE")
-                .map(ExposeSecret::expose_secret)
-                .map(String::as_str),
+            cfg.env.get("REPLACE").map(ExposeSecret::expose_secret),
             Some("new-replace")
         );
     }
@@ -656,7 +641,7 @@ mod tests {
         let existing = McpServerConfig {
             command: "uvx".to_string(),
             args: vec!["mcp-server".to_string()],
-            env: HashMap::from([("TOKEN".to_string(), Secret::new("secret".to_string()))]),
+            env: HashMap::from([("TOKEN".to_string(), SecretString::from("secret"))]),
             enabled: true,
             request_timeout_secs: None,
             transport: TransportType::Stdio,

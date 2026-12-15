@@ -1,5 +1,5 @@
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
 };
 
@@ -13,7 +13,7 @@ pub struct OAuthConfig {
         serialize_with = "serialize_option_secret",
         deserialize_with = "deserialize_option_secret"
     )]
-    pub client_secret: Option<Secret<String>>,
+    pub client_secret: Option<SecretString>,
     pub auth_url: String,
     pub token_url: String,
     pub redirect_uri: String,
@@ -31,19 +31,19 @@ pub struct OAuthConfig {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct OAuthTokens {
     #[serde(serialize_with = "serialize_secret")]
-    pub access_token: Secret<String>,
+    pub access_token: SecretString,
     #[serde(
         default,
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub refresh_token: Option<Secret<String>>,
+    pub refresh_token: Option<SecretString>,
     #[serde(
         default,
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub id_token: Option<Secret<String>>,
+    pub id_token: Option<SecretString>,
     /// Provider-specific account identifier (for example ChatGPT account/org id).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_id: Option<String>,
@@ -76,20 +76,20 @@ pub struct PkceChallenge {
     pub challenge: String,
 }
 
-// ── Serde helpers for Secret<String> ────────────────────────────────────────
+// ── Serde helpers for SecretString ────────────────────────────────────────
 
-/// Serialize a `Secret<String>` by exposing its inner value.
+/// Serialize a `SecretString` by exposing its inner value.
 /// Use only for fields that must round-trip through storage (config files, token JSON).
 pub fn serialize_secret<S: serde::Serializer>(
-    secret: &Secret<String>,
+    secret: &SecretString,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(secret.expose_secret())
 }
 
-/// Serialize an `Option<Secret<String>>` by exposing its inner value.
+/// Serialize an `Option<SecretString>` by exposing its inner value.
 pub fn serialize_option_secret<S: serde::Serializer>(
-    secret: &Option<Secret<String>>,
+    secret: &Option<SecretString>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     match secret {
@@ -98,13 +98,11 @@ pub fn serialize_option_secret<S: serde::Serializer>(
     }
 }
 
-/// Deserialize an `Option<Secret<String>>` from its stored string value.
-pub fn deserialize_option_secret<'de, D>(
-    deserializer: D,
-) -> Result<Option<Secret<String>>, D::Error>
+/// Deserialize an `Option<SecretString>` from its stored string value.
+pub fn deserialize_option_secret<'de, D>(deserializer: D) -> Result<Option<SecretString>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let opt: Option<String> = Option::deserialize(deserializer)?;
-    Ok(opt.map(Secret::new))
+    Ok(opt.map(SecretString::from))
 }

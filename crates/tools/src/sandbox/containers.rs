@@ -195,7 +195,7 @@ pub fn sandbox_image_tag(
     hasher.update([0]);
     hasher.update(tools_service_bytes);
     let digest = hasher.finalize();
-    format!("{repo}:{digest:x}")
+    format!("{repo}:{}", hex::encode(digest))
 }
 
 pub(crate) fn sandbox_tools_service_artifact() -> Result<PathBuf> {

@@ -3,7 +3,7 @@ use {
         Engine,
         engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     url::Url,
 };
 
@@ -96,7 +96,7 @@ impl OAuthFlow {
         if let Some(client_secret) = &self.config.client_secret {
             form.push((
                 "client_secret".to_string(),
-                client_secret.expose_secret().clone(),
+                client_secret.expose_secret().to_owned(),
             ));
         }
 
@@ -140,7 +140,7 @@ impl OAuthFlow {
         if let Some(client_secret) = &self.config.client_secret {
             form.push((
                 "client_secret".to_string(),
-                client_secret.expose_secret().clone(),
+                client_secret.expose_secret().to_owned(),
             ));
         }
 
@@ -183,9 +183,9 @@ fn parse_token_response(resp: &serde_json::Value) -> Result<OAuthTokens> {
     });
 
     Ok(OAuthTokens {
-        access_token: Secret::new(access_token),
-        refresh_token: refresh_token.map(Secret::new),
-        id_token: id_token.map(Secret::new),
+        access_token: SecretString::from(access_token),
+        refresh_token: refresh_token.map(SecretString::from),
+        id_token: id_token.map(SecretString::from),
         account_id,
         expires_at,
     })

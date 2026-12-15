@@ -7,7 +7,7 @@ use {
     anyhow::{Context, Result, anyhow},
     async_trait::async_trait,
     reqwest::{Client, Url},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
 };
 
@@ -26,7 +26,7 @@ const DEFAULT_MODEL: &str = "nova-3";
 #[derive(Clone)]
 pub struct DeepgramStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     model: String,
     language: Option<String>,
     smart_format: bool,
@@ -52,7 +52,7 @@ impl Default for DeepgramStt {
 impl DeepgramStt {
     /// Create a new Deepgram STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Client::new(),
             api_key,
@@ -65,7 +65,7 @@ impl DeepgramStt {
     /// Create with custom options.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         model: Option<String>,
         language: Option<String>,
         smart_format: bool,
@@ -80,7 +80,7 @@ impl DeepgramStt {
     }
 
     /// Get the API key, returning an error if not configured.
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("Deepgram API key not configured"))
@@ -254,13 +254,13 @@ mod tests {
         assert_eq!(provider.name(), "Deepgram");
         assert!(!provider.is_configured());
 
-        let configured = DeepgramStt::new(Some(Secret::new("test-key".into())));
+        let configured = DeepgramStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = DeepgramStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = DeepgramStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -269,7 +269,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = DeepgramStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("nova-2".into()),
             Some("en-US".into()),
             false,

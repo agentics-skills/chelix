@@ -239,7 +239,7 @@ fn parse_input(params: Value) -> Result<GetDirectoryContentsInput> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     async fn tool(
         base_url: String,
@@ -248,8 +248,7 @@ mod tests {
         GithubGetDirectoryContentsTool,
         chelix_agents::test_support::ConfigFixture,
     ) {
-        let fixture =
-            crate::test_support::fixture(token.map(|value| Secret::new(value.to_string()))).await;
+        let fixture = crate::test_support::fixture(token.map(SecretString::from)).await;
         let tool = GithubGetDirectoryContentsTool::new(Arc::new(GitHubClient::for_test(
             base_url,
             fixture.service.clone(),

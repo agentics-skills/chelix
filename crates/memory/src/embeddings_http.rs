@@ -9,7 +9,7 @@ use {
         EMBEDDING_MAX_BODY_BYTES, EMBEDDING_PRIORITY_INDEX, EMBEDDING_SERVICE_EMBED_PATH,
         EmbeddingRequest, EmbeddingResponse, EmbeddingServiceError,
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 use crate::embeddings::EmbeddingProvider;
@@ -18,7 +18,7 @@ pub struct HttpEmbeddingProvider {
     client: reqwest::Client,
     embed_url: String,
     endpoint: String,
-    api_key: Secret<String>,
+    api_key: SecretString,
     dimensions: usize,
     provider_key: String,
 }
@@ -26,7 +26,7 @@ pub struct HttpEmbeddingProvider {
 impl HttpEmbeddingProvider {
     pub fn new(
         endpoint: String,
-        api_key: Secret<String>,
+        api_key: SecretString,
         dimensions: usize,
     ) -> crate::error::Result<Self> {
         let base = endpoint.trim_end_matches('/');
@@ -122,7 +122,7 @@ mod tests {
     use super::*;
 
     fn provider(base_url: String) -> HttpEmbeddingProvider {
-        HttpEmbeddingProvider::new(base_url, Secret::new("secret".into()), 3)
+        HttpEmbeddingProvider::new(base_url, SecretString::from("secret"), 3)
             .unwrap_or_else(|error| panic!("provider creation failed: {error}"))
     }
 

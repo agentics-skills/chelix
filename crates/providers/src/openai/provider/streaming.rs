@@ -379,7 +379,7 @@ mod tests {
         chelix_agents::model::{ChatMessage, LlmProvider, StreamEvent},
         chelix_common::ProviderSegmentOutcome,
         futures::StreamExt,
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     use super::{super::core::tests::configure_reasoning, OpenAiProvider};
@@ -406,7 +406,7 @@ mod tests {
 
         let provider = configure_reasoning(
             OpenAiProvider::new_with_name(
-                Secret::new("test-key".to_string()),
+                SecretString::from("test-key"),
                 "gpt-5.4".to_string(),
                 format!("http://{addr}"),
                 "example".to_string(),
@@ -447,7 +447,7 @@ mod tests {
 
         let provider = configure_reasoning(
             OpenAiProvider::new_with_name(
-                Secret::new("test-key".to_string()),
+                SecretString::from("test-key"),
                 "gpt-5.4".to_string(),
                 format!("http://{addr}"),
                 "example".to_string(),
@@ -541,7 +541,7 @@ mod tests {
         });
         let provider = configure_reasoning(
             OpenAiProvider::new_with_name(
-                Secret::new("test-key".to_string()),
+                SecretString::from("test-key"),
                 "gpt-5.4".to_string(),
                 format!("http://{addr}"),
                 "example".to_string(),

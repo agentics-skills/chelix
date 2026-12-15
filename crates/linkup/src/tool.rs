@@ -413,7 +413,7 @@ mod tests {
     use {
         crate::api::{LinkupResultItem, LinkupSourceItem},
         mockito::Matcher,
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     use super::*;
@@ -421,8 +421,7 @@ mod tests {
     async fn tool(
         base_url: String,
     ) -> (LinkupSearchTool, chelix_agents::test_support::ConfigFixture) {
-        let fixture =
-            crate::test_support::fixture(Some(Secret::new("api-token".to_string()))).await;
+        let fixture = crate::test_support::fixture(Some(SecretString::from("api-token"))).await;
         let tool = LinkupSearchTool::new(Arc::new(LinkupClient::for_test(
             base_url,
             fixture.service.clone(),

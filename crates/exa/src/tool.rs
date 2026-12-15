@@ -196,7 +196,7 @@ fn date(value: Option<String>) -> anyhow::Result<Option<String>> {
     let parsed = if matches!(expanded.get(10..11), Some("T" | "t" | " ")) {
         timestamp(&expanded)
     } else {
-        let layout = format_description::parse("[year]-[month]-[day]")?;
+        let layout = format_description::parse_borrowed::<1>("[year]-[month]-[day]")?;
         Date::parse(&expanded, &layout)
             .map(|day| day.midnight().assume_utc())
             .map_err(anyhow::Error::from)
@@ -481,7 +481,6 @@ impl ExaSearchTool {
         let token = token
             .as_ref()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .ok_or_else(|| anyhow::anyhow!("Exa API key is not configured in tools.exa.token"))?;
@@ -683,7 +682,7 @@ mod tests {
         super::*,
         chelix_agents::test_support::ConfigFixture,
         chelix_config::{ChelixConfig, schema::ExaConfig},
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     pub(super) async fn fixture(provider: ExaConfig) -> ConfigFixture {
@@ -843,7 +842,7 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(ExaConfig {
-            token: Some(Secret::new("test-key".into())),
+            token: Some(SecretString::from("test-key")),
             request_timeout_secs: 10,
         })
         .await;
@@ -885,7 +884,7 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(ExaConfig {
-            token: Some(Secret::new("test-key".into())),
+            token: Some(SecretString::from("test-key")),
             request_timeout_secs: 10,
         })
         .await;
@@ -919,7 +918,7 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(ExaConfig {
-            token: Some(Secret::new("test-key".into())),
+            token: Some(SecretString::from("test-key")),
             request_timeout_secs: 10,
         })
         .await;
@@ -946,7 +945,7 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(ExaConfig {
-            token: Some(Secret::new("test-key".into())),
+            token: Some(SecretString::from("test-key")),
             request_timeout_secs: 10,
         })
         .await;

@@ -18,7 +18,7 @@ pub use tts_service::LiveTtsService;
 pub use crate::services::{NoopSttService, SttService};
 
 #[cfg(feature = "voice")]
-use secrecy::Secret;
+use secrecy::SecretString;
 
 // TTS/STT provider IDs are defined once in chelix-config (VoiceTtsProvider,
 // VoiceSttProvider) and re-exported through chelix-voice as TtsProviderId /
@@ -46,7 +46,7 @@ pub(crate) async fn patch_voice_config_strings(
 }
 
 #[cfg(feature = "voice")]
-pub(crate) fn whisper_api_key(cfg: &chelix_config::ChelixConfig) -> Option<Secret<String>> {
+pub(crate) fn whisper_api_key(cfg: &chelix_config::ChelixConfig) -> Option<SecretString> {
     nonempty_secret(cfg.voice.stt.whisper.api_key.as_ref())
 }
 
@@ -56,14 +56,14 @@ pub(crate) fn whisper_key_configured(cfg: &chelix_config::ChelixConfig) -> bool 
 }
 
 #[cfg(feature = "voice")]
-fn nonempty_secret(key: Option<&Secret<String>>) -> Option<Secret<String>> {
+fn nonempty_secret(key: Option<&SecretString>) -> Option<SecretString> {
     use secrecy::ExposeSecret;
     key.filter(|value| !value.expose_secret().trim().is_empty())
         .cloned()
 }
 
 #[cfg(feature = "voice")]
-pub(crate) fn resolve_openai_key(voice_key: Option<&Secret<String>>) -> Option<Secret<String>> {
+pub(crate) fn resolve_openai_key(voice_key: Option<&SecretString>) -> Option<SecretString> {
     nonempty_secret(voice_key)
 }
 
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn test_resolve_openai_key_prefers_voice_key_over_llm_provider_key() {
-        let resolved = resolve_openai_key(Some(&Secret::new("voice-openai-key".to_string())))
+        let resolved = resolve_openai_key(Some(&SecretString::from("voice-openai-key")))
             .map(|value| value.expose_secret().to_string());
         assert_eq!(resolved.as_deref(), Some("voice-openai-key"));
     }

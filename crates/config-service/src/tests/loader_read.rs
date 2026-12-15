@@ -106,7 +106,11 @@ async fn open_at_rejects_malformed_document_without_overwrite()
     let invalid = "[server\nport = 18789\n";
     tokio::fs::write(&path, invalid).await?;
 
-    assert!(open_file(path.clone()).await.is_err());
+    let error = match open_file(path.clone()).await {
+        Ok(_) => panic!("malformed document must fail"),
+        Err(error) => error,
+    };
+    assert!(error.is_validation(), "{error}");
     assert_eq!(tokio::fs::read_to_string(&path).await?, invalid);
     Ok(())
 }

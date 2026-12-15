@@ -2,7 +2,7 @@ use std::{collections::HashMap, str::FromStr};
 
 use {
     reqwest::header::{HeaderMap, HeaderName, HeaderValue},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     url::Url,
 };
 
@@ -17,7 +17,7 @@ const INVALID_REMOTE_URL: &str = "[invalid remote URL]";
 
 #[derive(Clone)]
 pub struct ResolvedRemoteConfig {
-    request_url: Secret<String>,
+    request_url: SecretString,
     display_url: String,
     headers: HeaderMap,
 }
@@ -39,7 +39,7 @@ impl ResolvedRemoteConfig {
         let headers = build_header_map(&config.headers, env_overrides)?;
 
         Ok(Self {
-            request_url: Secret::new(request_url),
+            request_url: SecretString::from(request_url),
             display_url,
             headers,
         })
@@ -58,7 +58,7 @@ impl ResolvedRemoteConfig {
     }
 }
 
-pub fn header_names(headers: &HashMap<String, Secret<String>>) -> Vec<String> {
+pub fn header_names(headers: &HashMap<String, SecretString>) -> Vec<String> {
     let mut names: Vec<String> = headers.keys().cloned().collect();
     names.sort();
     names
@@ -176,7 +176,7 @@ pub fn substitute_env_placeholders(input: &str, env_overrides: &HashMap<String, 
 }
 
 fn build_header_map(
-    headers: &HashMap<String, Secret<String>>,
+    headers: &HashMap<String, SecretString>,
     env_overrides: &HashMap<String, String>,
 ) -> Result<HeaderMap> {
     let mut resolved = HeaderMap::new();
@@ -339,8 +339,8 @@ mod tests {
     #[test]
     fn build_header_map_rejects_case_insensitive_duplicates() {
         let headers = HashMap::from([
-            ("X-Workspace".to_string(), Secret::new("alpha".to_string())),
-            ("x-workspace".to_string(), Secret::new("beta".to_string())),
+            ("X-Workspace".to_string(), SecretString::from("alpha")),
+            ("x-workspace".to_string(), SecretString::from("beta")),
         ]);
 
         let error = build_header_map(&headers, &HashMap::new())

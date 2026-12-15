@@ -1,5 +1,5 @@
 /// OAuth + API key credential management with token refresh, stored per-agent.
-use secrecy::Secret;
+use secrecy::SecretString;
 
 pub struct AuthProfile {
     pub provider: String,
@@ -7,10 +7,10 @@ pub struct AuthProfile {
 }
 
 pub enum Credentials {
-    ApiKey(Secret<String>),
+    ApiKey(SecretString),
     OAuth {
-        access_token: Secret<String>,
-        refresh_token: Option<Secret<String>>,
+        access_token: SecretString,
+        refresh_token: Option<SecretString>,
         expires_at: Option<u64>,
     },
 }

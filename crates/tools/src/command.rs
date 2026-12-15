@@ -2,7 +2,7 @@ use std::{borrow::Cow, path::PathBuf, time::Duration};
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     tokio::process::Command,
     tracing::{debug, warn},
@@ -15,7 +15,7 @@ use crate::{Result, error::Error};
 #[derive(Debug, Clone)]
 pub struct InjectedEnvVar {
     pub key: String,
-    pub value: Secret<String>,
+    pub value: SecretString,
     pub secret: bool,
 }
 
@@ -37,13 +37,13 @@ pub struct CommandOutput {
 pub enum CommandLogPolicy {
     #[default]
     Visible,
-    RedactSecrets(Vec<Secret<String>>),
+    RedactSecrets(Vec<SecretString>),
     Replacement(String),
 }
 
 impl CommandLogPolicy {
     #[must_use]
-    pub fn redact_secrets(values: impl IntoIterator<Item = Secret<String>>) -> Self {
+    pub fn redact_secrets(values: impl IntoIterator<Item = SecretString>) -> Self {
         let values = values
             .into_iter()
             .filter(|value| !value.expose_secret().is_empty())
@@ -297,8 +297,7 @@ mod tests {
     #[test]
     fn command_log_policy_redacts_only_secret_values() {
         let command = "printf command-remains-visible super-secret-value";
-        let policy =
-            CommandLogPolicy::redact_secrets([Secret::new("super-secret-value".to_string())]);
+        let policy = CommandLogPolicy::redact_secrets([SecretString::from("super-secret-value")]);
 
         assert_eq!(
             policy.for_log(command),

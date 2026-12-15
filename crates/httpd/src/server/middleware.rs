@@ -1,11 +1,15 @@
 //! HTTP middleware stack: CORS, security headers, tracing, compression.
 
 use {
-    axum::Router,
+    axum::{
+        Router, extract::Request, http::header::ACCEPT_ENCODING, middleware::Next,
+        response::Response,
+    },
+    tower::ServiceExt,
     tower_http::{
         catch_panic::CatchPanicLayer,
-        compression::CompressionLayer,
-        cors::{AllowOrigin, Any, CorsLayer},
+        compression::Compression,
+        cors::{AllowOrigin, Any, CorsLayer, Vary},
         request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
         sensitive_headers::SetSensitiveHeadersLayer,
         set_header::SetResponseHeaderLayer,
@@ -42,6 +46,57 @@ pub(super) fn build_cors_layer() -> CorsLayer {
         ))
         .allow_methods(Any)
         .allow_headers(Any)
+        .vary(Vary::default())
+}
+
+async fn compress_response(mut req: Request, next: Next) -> Response {
+    use {
+        axum::{
+            http::{HeaderValue, StatusCode},
+            response::IntoResponse,
+        },
+        http_encoding_headers::{Encoding, decode_header_value},
+    };
+
+    let values = req.headers().get_all(ACCEPT_ENCODING);
+    if !values.iter().any(|value| {
+        value
+            .as_bytes()
+            .iter()
+            .any(|byte| matches!(*byte, b'*' | b'i' | b'I'))
+    }) {
+        let Ok(response) = Compression::new(next).oneshot(req).await;
+        return response.into_response();
+    }
+
+    // Negotiate explicit offers only, preserving the handler's status for identity responses.
+    let originals = values.iter().cloned().collect::<Vec<_>>();
+    let offers = originals
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|line| line.split(','))
+        .filter(|part| {
+            decode_header_value(&part.to_ascii_lowercase()).is_ok_and(|pairs| {
+                pairs
+                    .iter()
+                    .any(|(coding, weight)| !matches!(coding, Encoding::Wildcard) && *weight > 0.0)
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let Ok(value) = HeaderValue::try_from(offers) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    req.headers_mut().insert(ACCEPT_ENCODING, value);
+    let inner = next.map_request(move |mut request: Request| {
+        request.headers_mut().remove(ACCEPT_ENCODING);
+        for value in &originals {
+            request.headers_mut().append(ACCEPT_ENCODING, value.clone());
+        }
+        request
+    });
+    let Ok(response) = Compression::new(inner).oneshot(req).await;
+    response.into_response()
 }
 
 /// Apply the full middleware stack to the router.
@@ -55,7 +110,7 @@ pub(super) fn build_cors_layer() -> CorsLayer {
 /// 6. `PropagateRequestIdLayer` -- copies x-request-id to response
 /// 7. Security response headers -- X-Content-Type-Options, X-Frame-Options, etc.
 /// 8. `RequestBodyLimitLayer` -- rejects oversized bodies
-/// 9. `CompressionLayer` (innermost) -- compresses response body
+/// 9. `compress_response` (innermost) -- compresses response body
 pub(super) fn apply_middleware_stack<S>(
     router: Router<S>,
     cors: CorsLayer,
@@ -68,7 +123,7 @@ where
 
     // Inner layers: compression, body limit, security headers, request ID propagation.
     let router = router
-        .layer(CompressionLayer::new())
+        .layer(axum::middleware::from_fn(compress_response))
         .layer(tower_http::limit::RequestBodyLimitLayer::new(
             REQUEST_BODY_LIMIT,
         ))
@@ -147,5 +202,86 @@ where
         router.layer(http_trace)
     } else {
         router
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{
+        body::Body,
+        http::{HeaderMap, HeaderValue, StatusCode, header},
+        routing::get,
+    };
+
+    use super::*;
+
+    #[tokio::test]
+    async fn cors_layer_sets_preflight_vary_headers() -> Result<(), Box<dyn std::error::Error>> {
+        let app = Router::new()
+            .route("/", get(|| async { StatusCode::OK }))
+            .layer(build_cors_layer());
+        let response = app.oneshot(Request::new(Body::empty())).await?;
+        let vary = response
+            .headers()
+            .get_all(header::VARY)
+            .iter()
+            .map(HeaderValue::to_str)
+            .collect::<Result<Vec<_>, _>>()?;
+        assert_eq!(vary, [
+            "origin, access-control-request-method, access-control-request-headers"
+        ]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn compression_preserves_status_vary_and_request_headers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let router = Router::new().route(
+            "/",
+            get(|headers: HeaderMap| async move {
+                let mut seen = HeaderMap::new();
+                for value in headers.get_all(ACCEPT_ENCODING) {
+                    seen.append("seen", value.clone());
+                }
+                (StatusCode::ACCEPTED, seen, "a".repeat(1024))
+            }),
+        );
+        let app = router.layer(axum::middleware::from_fn(compress_response));
+        let cases: &[(&[&str], Option<&str>)] = &[
+            (&["*"], None),
+            (&["*;q=0"], None),
+            (&["identity;q=0"], None),
+            (&["IDENTITY ; Q=0.000"], None),
+            (&["*;q=1, gzip;q=0.1"], Some("gzip")),
+            (&["identity;q=0", "zstd"], Some("zstd")),
+            (&["identity;q=1, gzip;q=0.5"], None),
+        ];
+        for &(lines, expected) in cases {
+            let mut request = Request::new(Body::empty());
+            for line in lines {
+                request.headers_mut().append(ACCEPT_ENCODING, line.parse()?);
+            }
+            let response = app.clone().oneshot(request).await?;
+            assert_eq!(response.status(), StatusCode::ACCEPTED, "{lines:?}");
+            let headers = response.headers();
+            let encoding = headers
+                .get(header::CONTENT_ENCODING)
+                .map(HeaderValue::to_str)
+                .transpose()?;
+            assert_eq!(encoding, expected, "{lines:?}");
+            let vary = headers
+                .get_all(header::VARY)
+                .iter()
+                .map(HeaderValue::to_str)
+                .collect::<Result<Vec<_>, _>>()?;
+            assert_eq!(vary, ["accept-encoding"], "{lines:?}");
+            let seen = headers
+                .get_all("seen")
+                .iter()
+                .map(HeaderValue::to_str)
+                .collect::<Result<Vec<_>, _>>()?;
+            assert_eq!(seen, lines);
+        }
+        Ok(())
     }
 }

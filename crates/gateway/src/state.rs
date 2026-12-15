@@ -304,7 +304,7 @@ pub struct GatewayInner {
     pub disabled_hooks: HashSet<String>,
     /// One-time setup code displayed at startup, required during initial setup.
     /// Cleared after successful setup.
-    pub setup_code: Option<secrecy::Secret<String>>,
+    pub setup_code: Option<secrecy::SecretString>,
     /// When the setup code was created (for 30-minute expiry).
     pub setup_code_created_at: Option<Instant>,
     /// Auto-update availability state from GitHub releases.

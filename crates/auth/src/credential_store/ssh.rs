@@ -1,6 +1,4 @@
-use std::convert::TryFrom;
-
-use secrecy::Secret;
+use secrecy::SecretString;
 
 use crate::{
     Error, Result,
@@ -130,7 +128,7 @@ impl CredentialStore {
         Ok(())
     }
 
-    pub async fn get_ssh_private_key(&self, key_id: i64) -> Result<Option<Secret<String>>> {
+    pub async fn get_ssh_private_key(&self, key_id: i64) -> Result<Option<SecretString>> {
         let row: Option<(String, String, i64)> = sqlx::query_as(
             "SELECT name, private_key, COALESCE(encrypted, 0) FROM ssh_keys WHERE id = ?",
         )
@@ -155,13 +153,13 @@ impl CredentialStore {
                     .decrypt_string(&private_key, &aad)
                     .await
                     .map_err(|e| Error::Crypto(e.to_string()))?;
-                return Ok(Some(Secret::new(decrypted)));
+                return Ok(Some(SecretString::from(decrypted)));
             }
         }
 
         let _ = name;
         let _ = encrypted;
-        Ok(Some(Secret::new(private_key)))
+        Ok(Some(SecretString::from(private_key)))
     }
 
     pub async fn list_ssh_targets(&self) -> Result<Vec<SshTargetEntry>> {

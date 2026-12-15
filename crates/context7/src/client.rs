@@ -267,7 +267,7 @@ impl Context7Client {
 mod tests {
     use {
         super::*, crate::test_support::fixture, chelix_agents::test_support::ConfigFixture,
-        chelix_config::ChelixConfig, secrecy::Secret,
+        chelix_config::ChelixConfig, secrecy::SecretString,
     };
 
     async fn probe(
@@ -296,7 +296,7 @@ mod tests {
             .await;
         let url = url::Url::parse(&format!("{}/probe", server.url()))
             .unwrap_or_else(|error| panic!("probe URL is invalid: {error}"));
-        let fixture = fixture(vec![Secret::new("api-token".to_string())]).await;
+        let fixture = fixture(vec![SecretString::from("api-token")]).await;
         let client = Context7Client::for_test(server.url(), fixture.service.clone());
 
         let response = client
@@ -338,7 +338,7 @@ mod tests {
             Ok::<(), anyhow::Error>(())
         });
         let mut config = ChelixConfig::default();
-        config.tools.context7.token = vec![Secret::new("initial".to_string())];
+        config.tools.context7.token = vec![SecretString::from("initial")];
         config.tools.context7.request_timeout_secs = 3;
         let fixture = ConfigFixture::new(config).await?;
         let client = Context7Client::for_test(base_url.clone(), fixture.service.clone());
@@ -351,7 +351,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.context7.token = vec![Secret::new("next".to_string())];
+                config.tools.context7.token = vec![SecretString::from("next")];
                 config.tools.context7.request_timeout_secs = 1;
                 Ok(())
             })
@@ -568,8 +568,8 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(vec![
-            Secret::new("first".to_string()),
-            Secret::new("second".to_string()),
+            SecretString::from("first"),
+            SecretString::from("second"),
         ])
         .await;
         let client = Context7Client::for_test(server.url(), fixture.service.clone());
@@ -616,10 +616,8 @@ mod tests {
             fixture
                 .service
                 .update(|config| {
-                    config.tools.context7.token = vec![
-                        Secret::new("first".to_string()),
-                        Secret::new("second".to_string()),
-                    ];
+                    config.tools.context7.token =
+                        vec![SecretString::from("first"), SecretString::from("second")];
                     Ok(())
                 })
                 .await?;
@@ -679,7 +677,7 @@ mod tests {
             let url = url::Url::parse(&format!("{base_url}/probe"))?;
             let replacement = new_tokens
                 .iter()
-                .map(|token| Secret::new((*token).to_string()))
+                .map(|token| SecretString::from(*token))
                 .collect();
             let update = async {
                 received_rx.await?;
@@ -742,9 +740,9 @@ mod tests {
             .create_async()
             .await;
         let fixture = fixture(vec![
-            Secret::new("first".to_string()),
-            Secret::new("second".to_string()),
-            Secret::new("third".to_string()),
+            SecretString::from("first"),
+            SecretString::from("second"),
+            SecretString::from("third"),
         ])
         .await;
         let client = Context7Client::for_test(server.url(), fixture.service.clone());

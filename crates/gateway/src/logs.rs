@@ -759,7 +759,7 @@ mod tests {
 
         async {
             let sensitive_result = run_shell_command(&sensitive_command, &CommandOptions {
-                log_policy: CommandLogPolicy::redact_secrets([secrecy::Secret::new(
+                log_policy: CommandLogPolicy::redact_secrets([secrecy::SecretString::from(
                     secret.to_string(),
                 )]),
                 ..Default::default()

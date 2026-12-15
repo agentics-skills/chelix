@@ -263,7 +263,7 @@ impl GitHubClient {
 mod tests {
     use {
         super::*, crate::test_support::fixture, chelix_agents::test_support::ConfigFixture,
-        chelix_config::ChelixConfig, secrecy::Secret,
+        chelix_config::ChelixConfig, secrecy::SecretString,
     };
 
     async fn probe(
@@ -295,7 +295,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.github.pat = Some(Secret::new("next".to_string()));
+                config.tools.github.pat = Some(SecretString::from("next"));
                 Ok(())
             })
             .await?;
@@ -344,7 +344,7 @@ mod tests {
             Ok::<(), anyhow::Error>(())
         });
         let mut config = ChelixConfig::default();
-        config.tools.github.pat = Some(Secret::new("initial".to_string()));
+        config.tools.github.pat = Some(SecretString::from("initial"));
         config.tools.github.request_timeout_secs = 3;
         let fixture = ConfigFixture::new(config).await?;
         let client = GitHubClient::for_test(base_url.clone(), fixture.service.clone());
@@ -357,7 +357,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.github.pat = Some(Secret::new("next".to_string()));
+                config.tools.github.pat = Some(SecretString::from("next"));
                 config.tools.github.request_timeout_secs = 1;
                 Ok(())
             })
@@ -396,7 +396,7 @@ mod tests {
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let base_url = format!("http://{}", listener.local_addr()?);
-        let fixture = fixture(Some(Secret::new("pat-token".to_string()))).await;
+        let fixture = fixture(Some(SecretString::from("pat-token"))).await;
         let service = fixture.service.clone();
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await?;

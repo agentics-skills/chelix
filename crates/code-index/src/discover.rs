@@ -23,7 +23,7 @@ pub fn discover_tracked_files(repo_dir: &Path) -> Result<Vec<PathBuf>> {
     // the workspace owner differs from the runner uid.
     let open_opts = gix::open::Options::default()
         .permissions(gix::open::Permissions::all())
-        .with(gix::sec::Trust::Full);
+        .with_trust(gix::sec::Trust::Full);
     let repo = gix::open_opts(repo_dir, open_opts).map_err(|e| Error::GitRepoNotFound {
         path: repo_dir.to_path_buf(),
         message: e.to_string(),

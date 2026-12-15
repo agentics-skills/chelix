@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-channels"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-channels"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 async-trait    = { workspace = true }

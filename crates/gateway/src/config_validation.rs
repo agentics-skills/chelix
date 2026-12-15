@@ -93,7 +93,7 @@ pub fn configuration_editor_warnings(config: &ChelixConfig) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use secrecy::Secret;
+    use secrecy::SecretString;
 
     use super::*;
 
@@ -148,7 +148,7 @@ mod tests {
     fn upstream_proxy_invalid_scheme_rejected() {
         let mut config = ChelixConfig::default();
         fixed_port(&mut config);
-        config.upstream_proxy = Some(Secret::new("ftp://proxy.example.com".into()));
+        config.upstream_proxy = Some(SecretString::from("ftp://proxy.example.com"));
         assert!(check(&config).iter().any(|diagnostic| {
             diagnostic.severity == Severity::Error && diagnostic.path == "upstream_proxy"
         }));
@@ -159,7 +159,9 @@ mod tests {
         for scheme in ["http://", "https://", "socks5://", "socks5h://"] {
             let mut config = ChelixConfig::default();
             fixed_port(&mut config);
-            config.upstream_proxy = Some(Secret::new(format!("{scheme}proxy.example.com:1080")));
+            config.upstream_proxy = Some(SecretString::from(format!(
+                "{scheme}proxy.example.com:1080"
+            )));
             assert!(
                 check(&config)
                     .iter()
@@ -178,7 +180,7 @@ mod tests {
         ] {
             let mut config = ChelixConfig::default();
             fixed_port(&mut config);
-            config.upstream_proxy = Some(Secret::new(url.into()));
+            config.upstream_proxy = Some(SecretString::from(url));
             let expected = format!(
                 "upstream_proxy must use http://, https://, socks5://, or socks5h:// scheme (got {detail})"
             );

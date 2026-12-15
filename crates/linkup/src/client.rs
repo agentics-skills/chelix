@@ -2,7 +2,7 @@
 
 use {
     reqwest::{StatusCode, header::HeaderValue},
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     std::time::Duration,
 };
 
@@ -102,10 +102,9 @@ impl LinkupClient {
         }
     }
 
-    fn authorization_header(token: Option<&Secret<String>>) -> Result<HeaderValue> {
+    fn authorization_header(token: Option<&SecretString>) -> Result<HeaderValue> {
         let token = token
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .map(str::trim)
             .filter(|token| !token.is_empty())
             .ok_or_else(|| {
@@ -218,7 +217,7 @@ impl LinkupClient {
 mod tests {
     use {
         crate::test_support::fixture, chelix_agents::test_support::ConfigFixture,
-        chelix_config::ChelixConfig, mockito::Matcher, secrecy::Secret, serde_json::json,
+        chelix_config::ChelixConfig, mockito::Matcher, secrecy::SecretString, serde_json::json,
     };
 
     use super::*;
@@ -259,7 +258,7 @@ mod tests {
             .expect(1)
             .create_async()
             .await;
-        let fixture = fixture(Some(Secret::new("api-token".to_string()))).await;
+        let fixture = fixture(Some(SecretString::from("api-token"))).await;
         let client = LinkupClient::for_test(server.url(), fixture.service.clone());
 
         let response = client
@@ -301,7 +300,7 @@ mod tests {
             Ok::<(), anyhow::Error>(())
         });
         let mut config = ChelixConfig::default();
-        config.tools.linkup.token = Some(Secret::new("initial".to_string()));
+        config.tools.linkup.token = Some(SecretString::from("initial"));
         config.tools.linkup.request_timeout_secs = 3;
         let fixture = ConfigFixture::new(config).await?;
         let client = LinkupClient::for_test(base_url, fixture.service.clone());
@@ -311,7 +310,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.linkup.token = Some(Secret::new("next".to_string()));
+                config.tools.linkup.token = Some(SecretString::from("next"));
                 config.tools.linkup.request_timeout_secs = 1;
                 Ok(())
             })
@@ -373,7 +372,7 @@ mod tests {
             .expect(1)
             .create_async()
             .await;
-        let fixture = fixture(Some(Secret::new("api-token".to_string()))).await;
+        let fixture = fixture(Some(SecretString::from("api-token"))).await;
         let client = LinkupClient::for_test(server.url(), fixture.service.clone());
 
         let error = client
@@ -416,7 +415,7 @@ mod tests {
             retry.write_all(response.as_bytes()).await?;
             Ok::<(), anyhow::Error>(())
         });
-        let fixture = fixture(Some(Secret::new("initial".to_string()))).await;
+        let fixture = fixture(Some(SecretString::from("initial"))).await;
         let client = LinkupClient::for_test(base_url, fixture.service.clone());
         let started = tokio::time::Instant::now();
         let body = request(None);
@@ -434,7 +433,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.linkup.token = Some(Secret::new("next".to_string()));
+                config.tools.linkup.token = Some(SecretString::from("next"));
                 config.tools.linkup.request_timeout_secs = 1;
                 Ok(())
             })
@@ -458,7 +457,7 @@ mod tests {
             .expect(1)
             .create_async()
             .await;
-        let fixture = fixture(Some(Secret::new("api-token".to_string()))).await;
+        let fixture = fixture(Some(SecretString::from("api-token"))).await;
         let client = LinkupClient::for_test(server.url(), fixture.service.clone());
 
         let response = client
@@ -490,7 +489,7 @@ mod tests {
             Ok::<(), anyhow::Error>(())
         });
         let mut config = ChelixConfig::default();
-        config.tools.linkup.token = Some(Secret::new("api-token".to_string()));
+        config.tools.linkup.token = Some(SecretString::from("api-token"));
         config.tools.linkup.request_timeout_secs = 1;
         let fixture = ConfigFixture::new(config)
             .await

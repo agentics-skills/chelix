@@ -5,7 +5,7 @@ pub enum Error {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
-    Yaml(#[from] serde_yaml::Error),
+    Yaml(#[from] yaml_serde::Error),
     #[cfg(feature = "file-watcher")]
     #[error(transparent)]
     Notify(#[from] notify_debouncer_full::notify::Error),

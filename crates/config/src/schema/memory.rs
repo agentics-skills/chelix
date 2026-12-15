@@ -1,5 +1,5 @@
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
 };
 
@@ -28,7 +28,7 @@ pub struct MemoryEmbeddingConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Embedding vector width expected from the provider.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dimensions: Option<usize>,
@@ -147,7 +147,7 @@ pub enum MemoryCitationsMode {
 #[derive(Debug, Clone)]
 pub struct EmbeddingEndpoint {
     pub url: String,
-    pub api_key: Secret<String>,
+    pub api_key: SecretString,
     pub dimensions: usize,
 }
 

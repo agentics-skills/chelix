@@ -42,7 +42,7 @@ async fn voice_not_configured_replies_with_setup_hint_and_skips_dispatch() {
             bot_username: Some("test_bot".into()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token"),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },
@@ -251,7 +251,7 @@ async fn run_voice_scenario(
             bot_username: Some("test_bot".into()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token"),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },

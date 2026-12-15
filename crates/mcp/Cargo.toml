@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-mcp"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-mcp"
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 default = ["metrics"]
@@ -22,7 +23,6 @@ thiserror      = { workspace = true }
 tokio          = { workspace = true }
 tracing        = { workspace = true }
 url            = { workspace = true }
-uuid           = { workspace = true }
 
 [dev-dependencies]
 mockito    = { workspace = true }

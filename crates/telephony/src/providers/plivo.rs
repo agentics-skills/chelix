@@ -8,10 +8,10 @@ use {
     async_trait::async_trait,
     base64::Engine,
     bytes::Bytes,
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     http::HeaderMap,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     sha2::Sha256,
     tracing::{debug, warn},
 };
@@ -26,13 +26,13 @@ type HmacSha256 = Hmac<Sha256>;
 /// Plivo provider implementation.
 pub struct PlivoProvider {
     auth_id: String,
-    auth_token: Secret<String>,
+    auth_token: SecretString,
     client: Client,
     base_url: String,
 }
 
 impl PlivoProvider {
-    pub fn new(auth_id: String, auth_token: Secret<String>) -> Self {
+    pub fn new(auth_id: String, auth_token: SecretString) -> Self {
         let base_url = format!("https://api.plivo.com/v1/Account/{auth_id}");
         Self {
             auth_id,
@@ -51,7 +51,7 @@ impl PlivoProvider {
     fn basic_auth(&self) -> (String, String) {
         (
             self.auth_id.clone(),
-            self.auth_token.expose_secret().clone(),
+            self.auth_token.expose_secret().to_owned(),
         )
     }
 }
@@ -444,7 +444,7 @@ mod tests {
 
     #[test]
     fn plivo_debug_redacts_token() {
-        let provider = PlivoProvider::new("MATEST".into(), Secret::new("secret_tok".into()));
+        let provider = PlivoProvider::new("MATEST".into(), SecretString::from("secret_tok"));
         let debug_str = format!("{provider:?}");
         assert!(!debug_str.contains("secret_tok"));
         assert!(debug_str.contains("[REDACTED]"));
@@ -452,7 +452,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_ringing() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let body = b"CallUUID=abc123&CallStatus=ringing";
         let event = provider
             .parse_webhook_event(&HeaderMap::new(), body)
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_completed() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let body = b"CallUUID=xyz&CallStatus=completed";
         let event = provider
             .parse_webhook_event(&HeaderMap::new(), body)
@@ -484,7 +484,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_speech() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let body = b"CallUUID=s1&Speech=hello%20world";
         let event = provider
             .parse_webhook_event(&HeaderMap::new(), body)
@@ -497,7 +497,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_dtmf() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let body = b"CallUUID=d1&Digits=42";
         let event = provider
             .parse_webhook_event(&HeaderMap::new(), body)
@@ -517,7 +517,7 @@ mod tests {
 
     #[test]
     fn build_answer_with_gather() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let resp =
             provider.build_answer_response(Some("Hello"), Some("https://example.com/gather"));
         let xml = std::str::from_utf8(&resp).unwrap_or("");
@@ -529,7 +529,7 @@ mod tests {
 
     #[test]
     fn build_gather_responses_escape_action_url_attributes() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let url = "https://example.com/gather?foo=1&bar=\"two\"";
 
         let answer = provider.build_answer_response(Some("Hello"), Some(url));
@@ -546,7 +546,7 @@ mod tests {
 
     #[test]
     fn build_answer_notify_includes_hangup() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let resp = provider.build_answer_response(Some("Reminder call"), None);
         let xml = std::str::from_utf8(&resp).unwrap_or("");
         assert!(xml.contains("Reminder call"));
@@ -556,14 +556,14 @@ mod tests {
 
     #[test]
     fn verify_webhook_rejects_missing_headers() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let result = provider.verify_webhook("https://example.com", &HeaderMap::new(), b"body");
         assert!(result.is_err());
     }
 
     #[test]
     fn parse_webhook_busy() {
-        let provider = PlivoProvider::new("MA".into(), Secret::new("tok".into()));
+        let provider = PlivoProvider::new("MA".into(), SecretString::from("tok"));
         let body = b"CallUUID=busy1&CallStatus=busy";
         let event = provider
             .parse_webhook_event(&HeaderMap::new(), body)
@@ -578,7 +578,7 @@ mod tests {
     async fn get_call_status_rejects_non_success_response() {
         let base_url = serve_plivo_response("401 Unauthorized", r#"{"error":"auth failed"}"#).await;
         let provider =
-            PlivoProvider::new("MA".into(), Secret::new("tok".into())).with_base_url(base_url);
+            PlivoProvider::new("MA".into(), SecretString::from("tok")).with_base_url(base_url);
 
         let error = provider
             .get_call_status("call-123")

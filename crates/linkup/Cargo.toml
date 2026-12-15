@@ -1,9 +1,10 @@
 [package]
-description          = "Linkup API search tool for Chelix"
-edition.workspace    = true
-name                 = "chelix-linkup"
-repository.workspace = true
-version.workspace    = true
+description            = "Linkup API search tool for Chelix"
+edition.workspace      = true
+name                   = "chelix-linkup"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { optional = true, workspace = true }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use {async_trait::async_trait, secrecy::Secret};
+use {async_trait::async_trait, secrecy::SecretString};
 
 use crate::auth;
 
@@ -18,7 +18,7 @@ impl chelix_tools::command::EnvVarProvider for CredentialEnvVarProvider {
             .into_iter()
             .map(|var| chelix_tools::command::InjectedEnvVar {
                 key: var.key,
-                value: Secret::new(var.value),
+                value: SecretString::from(var.value),
                 secret: var.secret,
             })
             .collect())

@@ -1,15 +1,15 @@
 [package]
-description       = "Metrics collection and export for chelix"
-edition.workspace = true
-name              = "chelix-metrics"
-version.workspace = true
+description            = "Metrics collection and export for chelix"
+edition.workspace      = true
+name                   = "chelix-metrics"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 async-trait                 = { workspace = true }
 metrics                     = { workspace = true }
 metrics-exporter-prometheus = { optional = true, workspace = true }
 metrics-tracing-context     = { optional = true, workspace = true }
-once_cell                   = { workspace = true }
 serde                       = { workspace = true }
 serde_json                  = { workspace = true }
 sqlx                        = { optional = true, workspace = true }

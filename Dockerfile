@@ -12,7 +12,7 @@
 
 # Rust build software. This stage changes only when the base image or installed
 # system packages change, so source edits do not invalidate it.
-FROM rust:bookworm AS rust-system
+FROM rust:1.100.1-bookworm AS rust-system
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && \
@@ -26,16 +26,13 @@ RUN apt-get update -qq && \
 
 WORKDIR /build
 
-RUN mkdir -p .cargo && \
-    { echo '[unstable]'; echo 'cargo-lints = true'; } > .cargo/config.toml
+ENV CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE="7 days"
 
-# The pinned nightly is isolated from source and dependency changes.
+# The pinned Rust toolchain is isolated from source and dependency changes.
 FROM rust-system AS rust-toolchain
 
 COPY rust-toolchain.toml ./
-RUN NIGHTLY="$(sed -nE 's/^channel[[:space:]]*=[[:space:]]*"([^"]+)"/\1/p' rust-toolchain.toml)" \
-    && rustup install "$NIGHTLY" && rustup default "$NIGHTLY"
-RUN cargo +nightly-2026-07-30 install cargo-chef --version 0.1.77 --locked
+RUN cargo install cargo-chef --version 0.1.78 --locked
 
 # The recipe contains only Cargo manifests and the lockfile. Source changes may
 # rerun the planner, but they do not change the dependency-layer input.
@@ -45,15 +42,15 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY apps/courier ./apps/courier
 
-RUN cargo +nightly-2026-07-30 chef prepare --recipe-path recipe.json
+RUN cargo chef prepare --recipe-path recipe.json
 
 # Download locked registry and Git dependencies before application sources are
 # copied into the build stage.
 FROM rust-toolchain AS cargo-dependencies
 
 COPY --from=cargo-planner /build/recipe.json ./recipe.json
-RUN cargo +nightly-2026-07-30 chef cook --recipe-path recipe.json --no-build && \
-    cargo +nightly-2026-07-30 fetch --locked
+RUN cargo chef cook --recipe-path recipe.json --no-build && \
+    cargo fetch --locked
 
 # Frontend dependencies are cached solely by the npm manifests.
 FROM node:22-bookworm-slim AS web-dependencies
@@ -75,6 +72,8 @@ RUN npm run build:all
 # Rust application build. Toolchains and frontend dependencies are inherited
 # from independently cacheable stages above.
 FROM cargo-dependencies AS rust-builder
+
+ENV CARGO_BUILD_WARNINGS=deny
 
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates

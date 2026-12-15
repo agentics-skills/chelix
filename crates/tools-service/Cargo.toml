@@ -1,8 +1,9 @@
 [package]
-description       = "Managed filesystem tools service for Chelix"
-edition.workspace = true
-name              = "chelix-tools-service"
-version.workspace = true
+description            = "Managed filesystem tools service for Chelix"
+edition.workspace      = true
+name                   = "chelix-tools-service"
+rust-version.workspace = true
+version.workspace      = true
 
 [[bin]]
 name = "chelix-tools-service"

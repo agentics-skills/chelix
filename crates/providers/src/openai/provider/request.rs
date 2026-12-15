@@ -148,7 +148,7 @@ fn assign_openai_tool_call_id(
 mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use secrecy::Secret;
+    use secrecy::SecretString;
 
     use super::*;
 
@@ -157,8 +157,8 @@ mod tests {
         NEXT_TEST_SECRET_ID.fetch_add(1, Ordering::Relaxed)
     }
 
-    fn generated_api_key() -> Secret<String> {
-        Secret::new(format!("k{:016x}", next_test_secret_id()))
+    fn generated_api_key() -> SecretString {
+        SecretString::from(format!("k{:016x}", next_test_secret_id()))
     }
 
     fn provider(model: &str, provider_name: &str, base_url: &str) -> OpenAiProvider {
@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn openai_provider_trims_base_url_and_api_key_edges() {
         let p = OpenAiProvider::new_with_name(
-            Secret::new(" test-key\n".to_string()),
+            SecretString::from(" test-key\n"),
             "gpt-4o".to_string(),
             " https://api.openai.com/v1/ \n".to_string(),
             "openai".to_string(),

@@ -19,7 +19,7 @@ pub fn validate_config(config: &ChelixConfig) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     fn check(config: &ChelixConfig) -> Vec<Diagnostic> {
         validate_config(config)
@@ -46,7 +46,7 @@ mod tests {
     fn complete_embedding_endpoint_is_accepted() {
         let mut config = ChelixConfig::default();
         config.memory.url = Some("http://127.0.0.1:8080".into());
-        config.memory.api_key = Some(Secret::new("secret".into()));
+        config.memory.api_key = Some(SecretString::from("secret"));
         config.memory.dimensions = Some(3);
         assert!(check(&config).is_empty());
     }

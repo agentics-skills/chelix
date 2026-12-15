@@ -473,11 +473,11 @@ pub mod labels {
 
 /// Standard histogram buckets for different metric types
 pub mod buckets {
-    use once_cell::sync::Lazy;
+    use std::sync::LazyLock;
 
     /// HTTP request duration buckets (in seconds)
     /// Covers 1ms to 60s
-    pub static HTTP_DURATION: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static HTTP_DURATION: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0,
         ]
@@ -485,7 +485,7 @@ pub mod buckets {
 
     /// LLM completion duration buckets (in seconds)
     /// Covers 100ms to 5 minutes (LLM calls can be slow)
-    pub static LLM_DURATION: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static LLM_DURATION: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 180.0, 300.0,
         ]
@@ -493,7 +493,7 @@ pub mod buckets {
 
     /// Time to first token buckets (in seconds)
     /// Covers 10ms to 30s
-    pub static TTFT: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static TTFT: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 30.0,
         ]
@@ -501,7 +501,7 @@ pub mod buckets {
 
     /// Tool execution duration buckets (in seconds)
     /// Covers 1ms to 5 minutes
-    pub static TOOL_DURATION: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static TOOL_DURATION: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             0.001, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0,
         ]
@@ -509,7 +509,7 @@ pub mod buckets {
 
     /// Token count buckets
     /// Covers 1 to 200k tokens
-    pub static TOKEN_COUNT: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static TOKEN_COUNT: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             1.0, 10.0, 50.0, 100.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0, 32000.0,
             64000.0, 128000.0, 200000.0,
@@ -518,7 +518,7 @@ pub mod buckets {
 
     /// Tokens per second buckets
     /// Covers 1 to 500 tokens/sec
-    pub static TOKENS_PER_SECOND: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static TOKENS_PER_SECOND: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             1.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 75.0, 100.0, 150.0, 200.0, 300.0, 500.0,
         ]
@@ -526,7 +526,7 @@ pub mod buckets {
 
     /// Download/upload duration buckets (in seconds)
     /// Covers 10ms to 5 minutes
-    pub static DOWNLOAD_DURATION: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static DOWNLOAD_DURATION: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0,
         ]
@@ -534,7 +534,7 @@ pub mod buckets {
 
     /// File size buckets (in bytes)
     /// Covers 1KB to 1GB
-    pub static FILE_SIZE: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static FILE_SIZE: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             1024.0,       // 1KB
             10240.0,      // 10KB
@@ -548,7 +548,7 @@ pub mod buckets {
 
     /// Queue size buckets
     /// Covers 1 to 10000
-    pub static QUEUE_SIZE: Lazy<Vec<f64>> = Lazy::new(|| {
+    pub static QUEUE_SIZE: LazyLock<Vec<f64>> = LazyLock::new(|| {
         vec![
             1.0, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 5000.0, 10000.0,
         ]

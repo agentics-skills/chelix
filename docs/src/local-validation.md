@@ -26,7 +26,7 @@ statuses to GitHub:
 
 The script runs these checks:
 
-- `local/fmt`
+- `local/fmt` — checks formatting with `cargo +nightly-2026-07-30 fmt --all -- --check`
 - `local/biome`
 - `local/zizmor`
 - `local/lockfile` — verifies `Cargo.lock` is in sync (`cargo fetch --locked`)
@@ -42,9 +42,12 @@ in the PR.
   changes). Commit or stash local changes before running.
 - On macOS, the script uses validation commands without `--all-features`.
 - On Linux, `local/lint` and `local/test` use `--all-features`.
-- `local/lint` uses the same clippy flags as CI and release:
-  `cargo clippy -Z unstable-options --workspace --all-features --all-targets --timings -- -D warnings`
-  (uses the nightly pinned in `rust-toolchain.toml`).
+- Builds and Clippy use Rust 1.100.1 from `rust-toolchain.toml`, including in the Nix devShell.
+  On Linux, `local/lint` runs `cargo +1.100.1 clippy --workspace --all-features --all-targets --timings`.
+  `build.warnings = "deny"` in `.cargo/config.toml` makes lint warnings in local packages fail the build.
+- Install the formatter with `rustup toolchain install nightly-2026-07-30 --profile minimal --component rustfmt`.
+  Run `cargo +nightly-2026-07-30 fmt --all` in a rustup environment.
+  For editor integration, use `rustup run nightly-2026-07-30 rustfmt`.
 - `zizmor` is installed automatically (Homebrew on macOS, apt on Linux) when not
   already available.
 - `zizmor` is advisory in local runs and does not block lint/test execution.

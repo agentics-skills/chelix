@@ -8,7 +8,7 @@ use {
     anyhow::{Context, Result, anyhow},
     async_trait::async_trait,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
     tracing::{debug, info, warn},
 };
@@ -31,7 +31,7 @@ const DEFAULT_MODEL: &str = "eleven_flash_v2_5";
 #[derive(Clone)]
 pub struct ElevenLabsTts {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     default_voice_id: String,
     default_model: String,
     #[cfg(test)]
@@ -57,7 +57,7 @@ impl Default for ElevenLabsTts {
 impl ElevenLabsTts {
     /// Create a new ElevenLabs TTS provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Client::new(),
             api_key,
@@ -71,7 +71,7 @@ impl ElevenLabsTts {
     /// Create with custom default voice and model.
     #[must_use]
     pub fn with_defaults(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         voice_id: Option<String>,
         model: Option<String>,
     ) -> Self {
@@ -107,7 +107,7 @@ impl ElevenLabsTts {
     }
 
     /// Get the API key, returning an error if not configured.
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("ElevenLabs API key not configured"))
@@ -332,7 +332,7 @@ mod tests {
         assert!(!provider.is_configured());
         assert!(provider.supports_ssml());
 
-        let configured = ElevenLabsTts::new(Some(Secret::new("test-key".into())));
+        let configured = ElevenLabsTts::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = ElevenLabsTts::new(Some(Secret::new("super-secret-key".into())));
+        let provider = ElevenLabsTts::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -394,7 +394,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let provider = ElevenLabsTts::new(Some(Secret::new("test-key".into())))
+        let provider = ElevenLabsTts::new(Some(SecretString::from("test-key")))
             .with_base_url(mock_server.uri());
 
         let voices = provider.voices().await.unwrap();
@@ -421,7 +421,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let provider = ElevenLabsTts::new(Some(Secret::new("test-key".into())))
+        let provider = ElevenLabsTts::new(Some(SecretString::from("test-key")))
             .with_base_url(mock_server.uri());
 
         let request = SynthesizeRequest {
@@ -449,7 +449,7 @@ mod tests {
 
         // Provider configured with a custom default voice
         let provider = ElevenLabsTts::with_defaults(
-            Some(Secret::new("test-key".into())),
+            Some(SecretString::from("test-key")),
             Some(custom_default.into()),
             None,
         )
@@ -480,7 +480,7 @@ mod tests {
             .await;
 
         let provider = ElevenLabsTts::with_defaults(
-            Some(Secret::new("test-key".into())),
+            Some(SecretString::from("test-key")),
             Some("should-not-be-used".into()),
             None,
         )
@@ -512,7 +512,7 @@ mod tests {
             .mount(&mock_server)
             .await;
 
-        let provider = ElevenLabsTts::new(Some(Secret::new("test-key".into())))
+        let provider = ElevenLabsTts::new(Some(SecretString::from("test-key")))
             .with_base_url(mock_server.uri());
 
         let request = SynthesizeRequest {
@@ -546,7 +546,7 @@ mod tests {
     #[test]
     fn test_with_defaults() {
         let provider = ElevenLabsTts::with_defaults(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("custom-voice".into()),
             Some("custom-model".into()),
         );

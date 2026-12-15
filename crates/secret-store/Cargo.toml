@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-secret-store"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-secret-store"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 serde      = { workspace = true }

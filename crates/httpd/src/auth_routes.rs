@@ -234,7 +234,7 @@ async fn setup_handler(
                 )
                     .into_response();
             }
-            if body.setup_code.as_deref() != Some(expected.expose_secret().as_str()) {
+            if body.setup_code.as_deref() != Some(expected.expose_secret()) {
                 state.login_guard.record_failure(client_ip, SETUP_ACCOUNT);
                 return (StatusCode::FORBIDDEN, "invalid or missing setup code").into_response();
             }
@@ -461,7 +461,7 @@ async fn reset_auth_handler(
             tracing::info!("setup code: {code} (enter this in the browser to set your password)");
             {
                 let mut inner = state.gateway_state.inner.write().await;
-                inner.setup_code = Some(secrecy::Secret::new(code));
+                inner.setup_code = Some(secrecy::SecretString::from(code));
                 inner.setup_code_created_at = Some(std::time::Instant::now());
             }
             let bp = state.gateway_state.behind_proxy;
@@ -1150,7 +1150,7 @@ async fn setup_passkey_register_begin_handler(
     {
         let inner = state.gateway_state.inner.read().await;
         if let Some(ref expected) = inner.setup_code
-            && body.setup_code.as_deref() != Some(expected.expose_secret().as_str())
+            && body.setup_code.as_deref() != Some(expected.expose_secret())
         {
             return (StatusCode::FORBIDDEN, "invalid or missing setup code").into_response();
         }
@@ -1202,7 +1202,7 @@ async fn setup_passkey_register_finish_handler(
     {
         let inner = state.gateway_state.inner.read().await;
         if let Some(ref expected) = inner.setup_code
-            && body.setup_code.as_deref() != Some(expected.expose_secret().as_str())
+            && body.setup_code.as_deref() != Some(expected.expose_secret())
         {
             return (StatusCode::FORBIDDEN, "invalid or missing setup code").into_response();
         }

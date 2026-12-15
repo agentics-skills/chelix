@@ -1,9 +1,6 @@
 //! Next-run computation for all schedule kinds.
 
-use {
-    chrono::{DateTime, TimeZone, Utc},
-    cron::Schedule,
-};
+use {chrono::DateTime, cron::Schedule};
 
 use crate::{Error, Result, types::CronSchedule};
 
@@ -49,14 +46,11 @@ pub fn compute_next_run(schedule: &CronSchedule, now_ms: u64) -> Result<Option<u
                     padded.parse::<Schedule>()
                 })
                 .map_err(|source| {
-                    Error::external(
-                        format!("invalid cron expression '{expr}': {source}"),
-                        source,
-                    )
+                    Error::external(format!("invalid cron expression '{expr}'"), source)
                 })?;
 
-            let now_dt = DateTime::from_timestamp_millis(now_ms as i64)
-                .unwrap_or_else(|| Utc.timestamp_millis_opt(0).unwrap());
+            let now_dt =
+                DateTime::from_timestamp_millis(now_ms as i64).unwrap_or(DateTime::UNIX_EPOCH);
 
             let next = if let Some(tz_name) = tz {
                 let tz: chrono_tz::Tz = tz_name
@@ -165,6 +159,16 @@ mod tests {
         // 9:00 Paris = 08:00 UTC in winter (CET = UTC+1)
         let dt = DateTime::from_timestamp_millis(next as i64).unwrap();
         assert_eq!(dt.format("%H:%M").to_string(), "08:00");
+
+        let monday = CronSchedule::Cron {
+            expr: "0 9 * * MON".into(),
+            tz: Some("Europe/Paris".into()),
+        };
+        let expected = DateTime::parse_from_rfc3339("2024-02-05T08:00:00Z").unwrap();
+        assert_eq!(
+            compute_next_run(&monday, now_ms).unwrap(),
+            Some(expected.timestamp_millis() as u64)
+        );
     }
 
     #[test]
@@ -173,7 +177,11 @@ mod tests {
             expr: "not valid".into(),
             tz: None,
         };
-        assert!(compute_next_run(&s, 1000).is_err());
+        let Err(Error::External { context, source }) = compute_next_run(&s, 1000) else {
+            panic!("expected a cron parser error");
+        };
+        assert_eq!(context, "invalid cron expression 'not valid'");
+        assert!(source.is::<cron::error::Error>());
     }
 
     #[test]

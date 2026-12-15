@@ -317,7 +317,7 @@ async fn document_html_is_inlined_into_chat_body() {
             bot_username: Some("test_bot".into()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token"),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },
@@ -474,7 +474,7 @@ async fn document_pdf_is_inlined_into_chat_body() {
             bot_username: Some("test_bot".into()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token"),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },
@@ -605,7 +605,7 @@ async fn document_image_is_dispatched_as_attachment() {
             bot_username: Some("test_bot".into()),
             account_id: account_id.to_string(),
             config: TelegramAccountConfig {
-                token: Secret::new("test-token".to_string()),
+                token: SecretString::from("test-token"),
                 dm_policy: DmPolicy::Open,
                 ..Default::default()
             },

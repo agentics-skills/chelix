@@ -16,7 +16,7 @@ use {
         ChannelMessageMeta, ChannelReplyTarget, Error as ChannelError, Result, SavedChannelFile,
         gating::DmPolicy,
     },
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     serde_json::json,
     tokio::sync::oneshot,

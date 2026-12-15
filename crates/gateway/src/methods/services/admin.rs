@@ -1016,7 +1016,7 @@ pub(super) fn register(reg: &mut MethodRegistry) {
                         next_memory.api_key = if api_key.is_empty() {
                             None
                         } else {
-                            Some(secrecy::Secret::new(api_key))
+                            Some(secrecy::SecretString::from(api_key))
                         };
                     }
                 }

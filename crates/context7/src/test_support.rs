@@ -1,8 +1,10 @@
 //! Shared configuration fixture construction for client and tool tests.
 
-use {chelix_agents::test_support::ConfigFixture, chelix_config::ChelixConfig, secrecy::Secret};
+use {
+    chelix_agents::test_support::ConfigFixture, chelix_config::ChelixConfig, secrecy::SecretString,
+};
 
-pub(crate) async fn fixture(token: Vec<Secret<String>>) -> ConfigFixture {
+pub(crate) async fn fixture(token: Vec<SecretString>) -> ConfigFixture {
     let mut config = ChelixConfig::default();
     config.tools.context7.token = token;
     ConfigFixture::new(config)

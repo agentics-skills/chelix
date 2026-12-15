@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-agents"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-agents"
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 default   = ["metrics"]
