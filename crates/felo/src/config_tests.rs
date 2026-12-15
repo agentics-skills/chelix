@@ -1,7 +1,7 @@
 use {
     super::{tests::fixture, *},
     chelix_config::schema::FeloConfig,
-    secrecy::Secret,
+    secrecy::SecretString,
     std::sync::atomic::{AtomicUsize, Ordering},
     tokio::sync::Notify,
 };
@@ -9,7 +9,7 @@ use {
 async fn update(config: &ConfigService, key: &'static str, timeout: u64) -> anyhow::Result<()> {
     config
         .update(move |config| {
-            config.tools.felo.token = Some(Secret::new(key.into()));
+            config.tools.felo.token = Some(SecretString::from(key));
 
             config.tools.felo.request_timeout_secs = timeout;
             Ok(())
@@ -22,7 +22,7 @@ async fn update(config: &ConfigService, key: &'static str, timeout: u64) -> anyh
 async fn next_http_uses_current_credentials_and_timeout_while_built_request_keeps_its_values()
 -> anyhow::Result<()> {
     let fixture = fixture(FeloConfig {
-        token: Some(Secret::new(" old-key ".into())),
+        token: Some(SecretString::from(" old-key ")),
         request_timeout_secs: 10,
     })
     .await;
@@ -74,7 +74,7 @@ async fn next_http_uses_current_credentials_and_timeout_while_built_request_keep
 #[tokio::test]
 async fn retry_reads_new_credentials_before_waiting_at_the_gate() -> anyhow::Result<()> {
     let fixture = fixture(FeloConfig {
-        token: Some(Secret::new(" old-key ".into())),
+        token: Some(SecretString::from(" old-key ")),
         request_timeout_secs: 10,
     })
     .await;
@@ -137,7 +137,7 @@ async fn timeout_errors_keep_the_duration_selected_before_config_update() -> any
     };
 
     let fixture = fixture(FeloConfig {
-        token: Some(Secret::new(" old-key ".into())),
+        token: Some(SecretString::from(" old-key ")),
         request_timeout_secs: 10,
     })
     .await;

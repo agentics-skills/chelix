@@ -3,7 +3,7 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     tracing::{debug, info, warn},
 };
 
@@ -55,7 +55,7 @@ impl McpClient {
         server_name: &str,
         command: &str,
         args: &[String],
-        env: &HashMap<String, Secret<String>>,
+        env: &HashMap<String, SecretString>,
         request_timeout: Duration,
     ) -> Result<Self> {
         info!(server = %server_name, command = %command, args = ?args, "connecting to MCP server");

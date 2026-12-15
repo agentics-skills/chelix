@@ -117,7 +117,7 @@ pub async fn prepare_gateway(
     // setup path where `install_default()` previously lived, causing a panic
     // the first time an outbound HTTPS request is made (see #329).
     #[cfg(feature = "tls")]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     let core = prepare_gateway_core(
         config_service,

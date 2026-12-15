@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     tracing::{info, warn},
 };
 
@@ -432,7 +432,7 @@ pub(super) async fn complete_startup(
             let code = auth::generate_setup_code();
             {
                 let mut inner = state.inner.write().await;
-                inner.setup_code = Some(Secret::new(code.clone()));
+                inner.setup_code = Some(SecretString::from(code.clone()));
                 inner.setup_code_created_at = Some(std::time::Instant::now());
             }
             Some(code)
@@ -836,7 +836,7 @@ pub(super) async fn complete_startup(
         }
     };
 
-    startup_mem_probe.checkpoint("prepare_gateway.ready");
+    startup_mem_probe.checkpoint("prepare_gateway.ready")?;
 
     Ok(PreparedGatewayCore {
         state: Arc::clone(&state),

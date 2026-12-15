@@ -189,6 +189,22 @@ impl MemoryManager {
         self.sync_file(&path, &path_str, &mut report).await
     }
 
+    /// Reconcile indexed deletions and files recreated before the removal event arrived.
+    #[cfg(feature = "file-watcher")]
+    pub async fn sync_after_removal(&self, path: &Path) -> Result<()> {
+        let path = crate::allowlist::absolutize(path);
+        if self
+            .store
+            .get_file(&path.to_string_lossy())
+            .await?
+            .is_some()
+            || tokio::fs::try_exists(&path).await?
+        {
+            self.sync().await?;
+        }
+        Ok(())
+    }
+
     async fn path_epoch(&self, path: &str) -> Arc<tokio::sync::Mutex<u64>> {
         let mut epochs = self.path_epochs.lock().await;
         epochs
@@ -545,7 +561,7 @@ const CACHE_MAX_ROWS: usize = 50_000;
 fn sha256_hex(data: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data.as_bytes());
-    format!("{:x}", hasher.finalize())
+    hex::encode(hasher.finalize())
 }
 
 fn chrono_now() -> String {
@@ -773,6 +789,26 @@ mod tests {
         std::fs::write(&file_path, "version 2 with different content").unwrap();
         let r2 = manager.sync().await.unwrap();
         assert_eq!(r2.files_updated, 1);
+    }
+
+    #[cfg(feature = "file-watcher")]
+    #[tokio::test]
+    async fn removal_sync_skips_transient_files_and_reconciles_notes() -> Result<()> {
+        let (manager, tmp) = setup().await;
+        let note = write_note(tmp.path(), "note.md", "original");
+        let transient = notes_dir(tmp.path()).join("temp.md");
+        manager.sync_after_removal(&transient).await?;
+        assert_eq!(manager.status().await?.total_files, 0);
+
+        tokio::fs::remove_file(&note).await?;
+        tokio::fs::write(&note, "recreated").await?;
+        manager.sync_after_removal(&note).await?;
+        assert_eq!(manager.status().await?.total_files, 1);
+
+        tokio::fs::remove_file(&note).await?;
+        manager.sync_after_removal(&note).await?;
+        assert_eq!(manager.status().await?.total_files, 0);
+        Ok(())
     }
 
     #[tokio::test]

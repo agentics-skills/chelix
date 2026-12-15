@@ -1,9 +1,10 @@
 [package]
-description       = "Import/export Chelix config, data, and databases as portable .tar.gz archives"
-edition.workspace = true
-license.workspace = true
-name              = "chelix-portable"
-version.workspace = true
+description            = "Import/export Chelix config, data, and databases as portable .tar.gz archives"
+edition.workspace      = true
+license.workspace      = true
+name                   = "chelix-portable"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { workspace = true }

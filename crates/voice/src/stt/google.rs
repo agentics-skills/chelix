@@ -8,7 +8,7 @@ use {
     async_trait::async_trait,
     base64::Engine,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
 };
 
@@ -21,7 +21,7 @@ const API_BASE: &str = "https://speech.googleapis.com/v1/speech:recognize";
 #[derive(Clone)]
 pub struct GoogleStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     language: Option<String>,
     model: Option<String>,
 }
@@ -45,7 +45,7 @@ impl Default for GoogleStt {
 impl GoogleStt {
     /// Create a new Google STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Client::new(),
             api_key,
@@ -57,7 +57,7 @@ impl GoogleStt {
     /// Create with custom options.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         language: Option<String>,
         model: Option<String>,
     ) -> Self {
@@ -70,7 +70,7 @@ impl GoogleStt {
     }
 
     /// Get the API key, returning an error if not configured.
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("Google Cloud API key not configured"))
@@ -278,13 +278,13 @@ mod tests {
         assert_eq!(provider.name(), "Google Cloud");
         assert!(!provider.is_configured());
 
-        let configured = GoogleStt::new(Some(Secret::new("test-key".into())));
+        let configured = GoogleStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = GoogleStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = GoogleStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = GoogleStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("fr-FR".into()),
             Some("latest_long".into()),
         );

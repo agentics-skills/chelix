@@ -1,6 +1,6 @@
 use {
     super::*,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Deserializer, Serialize, Serializer},
 };
 
@@ -149,7 +149,7 @@ pub struct FirecrawlConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Firecrawl API base URL (for self-hosted instances).
     pub base_url: String,
     /// Only extract main content (skip navs, footers, etc.).
@@ -189,7 +189,7 @@ pub struct Context7Config {
         deserialize_with = "deserialize_secret_vec",
         skip_serializing_if = "Vec::is_empty"
     )]
-    pub token: Vec<Secret<String>>,
+    pub token: Vec<SecretString>,
     /// Maximum duration of each Context7 HTTP request in seconds. Must be positive.
     pub request_timeout_secs: u64,
 }
@@ -227,7 +227,7 @@ pub struct LinkupConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub token: Option<Secret<String>>,
+    pub token: Option<SecretString>,
     /// Maximum duration of each Linkup HTTP request in seconds. Must be positive.
     pub request_timeout_secs: u64,
 }
@@ -259,7 +259,7 @@ pub struct ExaConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub token: Option<Secret<String>>,
+    pub token: Option<SecretString>,
     pub request_timeout_secs: u64,
 }
 
@@ -290,13 +290,13 @@ pub struct GoogleConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub token: Option<Secret<String>>,
+    pub token: Option<SecretString>,
     #[serde(
         default,
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub engine_id: Option<Secret<String>>,
+    pub engine_id: Option<SecretString>,
     pub request_timeout_secs: u64,
 }
 
@@ -330,7 +330,7 @@ pub struct FeloConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub token: Option<Secret<String>>,
+    pub token: Option<SecretString>,
     pub request_timeout_secs: u64,
 }
 
@@ -387,7 +387,7 @@ pub struct GitHubConfig {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub pat: Option<Secret<String>>,
+    pub pat: Option<SecretString>,
     /// Maximum duration of each GitHub HTTP request in seconds. Must be positive.
     pub request_timeout_secs: u64,
 }

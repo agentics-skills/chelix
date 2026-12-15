@@ -6,7 +6,7 @@ use {
         gating::{DmPolicy, GroupPolicy},
     },
     chelix_common::ConfigModelOverride,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -49,11 +49,11 @@ pub struct TelephonyAccountConfig {
     // ── Provider credentials ──
     /// Twilio Account SID.
     #[serde(default, skip_serializing_if = "Option::is_none", skip_serializing)]
-    pub account_sid: Option<Secret<String>>,
+    pub account_sid: Option<SecretString>,
 
     /// Twilio Auth Token.
     #[serde(default, skip_serializing_if = "Option::is_none", skip_serializing)]
-    pub auth_token: Option<Secret<String>>,
+    pub auth_token: Option<SecretString>,
 
     // ── Webhook settings ──
     /// Public URL where the provider can reach our webhook.

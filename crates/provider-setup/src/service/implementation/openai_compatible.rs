@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use {secrecy::Secret, serde_json::Value};
+use {secrecy::SecretString, serde_json::Value};
 
 use {
     chelix_config::schema::{
@@ -364,7 +364,7 @@ fn fill_entry(entry: &mut ProviderEntry, update: &OpenAiCompatibleUpsert) {
     entry.enabled = update.enabled;
     entry.base_url = Some(update.base_url.clone());
     if let Some(api_key) = update.api_key.as_ref() {
-        entry.api_key = Some(Secret::new(api_key.clone()));
+        entry.api_key = Some(SecretString::from(api_key.clone()));
     }
     entry.wire_api = update.wire_api;
     entry.stream_transport = ProviderStreamTransport::Sse;

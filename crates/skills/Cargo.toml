@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-skills"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-skills"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 async-trait           = { workspace = true }
@@ -10,10 +11,10 @@ include_dir           = { optional = true, workspace = true }
 notify-debouncer-full = { optional = true, workspace = true }
 serde                 = { workspace = true }
 serde_json            = { workspace = true }
-serde_yaml            = { workspace = true }
 thiserror             = { workspace = true }
 tokio                 = { workspace = true }
 tracing               = { workspace = true }
+yaml_serde            = { workspace = true }
 
 [features]
 bundled-skills = ["dep:include_dir"]

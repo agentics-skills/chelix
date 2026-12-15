@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-protocol"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-protocol"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 serde      = { workspace = true }

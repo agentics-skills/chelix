@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-memory"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-memory"
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 default = ["file-watcher"]
@@ -39,6 +40,7 @@ chelix-protocol       = { workspace = true }
 chelix-splitter       = { workspace = true }
 chrono                = { features = ["serde"], workspace = true }
 futures               = { workspace = true }
+hex                   = { workspace = true }
 notify-debouncer-full = { optional = true, workspace = true }
 reqwest               = { workspace = true }
 secrecy               = { workspace = true }

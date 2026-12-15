@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-onboarding"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-onboarding"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 chelix-common         = { workspace = true }

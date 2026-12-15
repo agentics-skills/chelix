@@ -1,8 +1,9 @@
 [package]
-edition.workspace    = true
-name                 = "chelix-auth"
-repository.workspace = true
-version.workspace    = true
+edition.workspace      = true
+name                   = "chelix-auth"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 default = []
@@ -16,6 +17,7 @@ chelix-config         = { workspace = true }
 chelix-config-service = { workspace = true }
 chelix-vault          = { optional = true, workspace = true }
 dashmap               = { workspace = true }
+hex                   = { workspace = true }
 hmac                  = { workspace = true }
 rand                  = { workspace = true }
 secrecy               = { workspace = true }

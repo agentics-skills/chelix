@@ -1,10 +1,11 @@
 [package]
-description       = "Personal AI gateway"
-edition.workspace = true
-license           = "MIT"
-name              = "chelix"
-repository        = "https://github.com/agentics-skills/chelix"
-version.workspace = true
+description            = "Personal AI gateway"
+edition.workspace      = true
+license                = "MIT"
+name                   = "chelix"
+repository             = "https://github.com/agentics-skills/chelix"
+rust-version.workspace = true
+version.workspace      = true
 
 [[bin]]
 name = "chelix"

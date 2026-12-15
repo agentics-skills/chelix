@@ -1,8 +1,9 @@
 [package]
-edition.workspace    = true
-name                 = "chelix-service-traits"
-repository.workspace = true
-version.workspace    = true
+edition.workspace      = true
+name                   = "chelix-service-traits"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 async-trait     = { workspace = true }

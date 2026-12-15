@@ -1,8 +1,9 @@
 [package]
-description       = "Text and code splitting for chelix — AST-aware chunking via tree-sitter with line-based fallback"
-edition.workspace = true
-name              = "chelix-splitter"
-version.workspace = true
+description            = "Text and code splitting for chelix — AST-aware chunking via tree-sitter with line-based fallback"
+edition.workspace      = true
+name                   = "chelix-splitter"
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 default = ["code-splitter"]

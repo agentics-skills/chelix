@@ -841,16 +841,16 @@ mod tests {
         let mut reg = McpRegistry::new();
         reg.servers.insert("remote".into(), McpServerConfig {
             transport: TransportType::Sse,
-            url: Some(secrecy::Secret::new(
-                "https://mcp.example.com/mcp?token=secret-value".to_string(),
+            url: Some(secrecy::SecretString::from(
+                "https://mcp.example.com/mcp?token=secret-value",
             )),
             headers: HashMap::from([(
                 "X-Workspace".to_string(),
-                secrecy::Secret::new("top-secret".to_string()),
+                secrecy::SecretString::from("top-secret"),
             )]),
             env: HashMap::from([(
                 "SHOULD_NOT_LEAK".to_string(),
-                secrecy::Secret::new("value".to_string()),
+                secrecy::SecretString::from("value"),
             )]),
             ..Default::default()
         });
@@ -873,7 +873,7 @@ mod tests {
             command: "echo".into(),
             env: HashMap::from([(
                 "API_TOKEN".to_string(),
-                secrecy::Secret::new("super-secret-token".to_string()),
+                secrecy::SecretString::from("super-secret-token"),
             )]),
             ..Default::default()
         });
@@ -895,7 +895,7 @@ mod tests {
 
         #[async_trait::async_trait]
         impl McpAuthProvider for PendingAuthProvider {
-            async fn access_token(&self) -> Result<Option<secrecy::Secret<String>>> {
+            async fn access_token(&self) -> Result<Option<secrecy::SecretString>> {
                 Ok(None)
             }
 
@@ -925,9 +925,7 @@ mod tests {
         let mut reg = McpRegistry::new();
         reg.servers.insert("remote".into(), McpServerConfig {
             transport: TransportType::Sse,
-            url: Some(secrecy::Secret::new(
-                "https://mcp.example.com/mcp".to_string(),
-            )),
+            url: Some(secrecy::SecretString::from("https://mcp.example.com/mcp")),
             ..Default::default()
         });
         let mgr = McpManager::new(reg);
@@ -1040,7 +1038,7 @@ mod tests {
         let mut reg = McpRegistry::new();
         let config = McpServerConfig {
             transport: TransportType::Sse,
-            url: Some(secrecy::Secret::new(url)),
+            url: Some(secrecy::SecretString::from(url)),
             enabled: true,
             // OAuth config makes should_attempt_auth_connection return true,
             // simulating a server that was previously configured with OAuth.
@@ -1087,7 +1085,7 @@ mod tests {
         let mut reg = McpRegistry::new();
         let config = McpServerConfig {
             transport: TransportType::StreamableHttp,
-            url: Some(secrecy::Secret::new(url)),
+            url: Some(secrecy::SecretString::from(url)),
             enabled: true,
             oauth: Some(McpOAuthConfig {
                 client_id: "test-client".into(),

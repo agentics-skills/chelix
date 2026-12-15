@@ -10,7 +10,7 @@ use {
         Client, Error as ReqwestError,
         multipart::{Form, Part},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
     std::time::Duration,
     tracing::{debug, info, warn},
@@ -33,7 +33,7 @@ const CONNECT_TIMEOUT_SECS: u64 = 10;
 #[derive(Clone)]
 pub struct ElevenLabsStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     model: String,
     language: Option<String>,
     base_url: String,
@@ -75,7 +75,7 @@ impl ElevenLabsStt {
 
     /// Create a new ElevenLabs Scribe STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Self::build_client(),
             api_key,
@@ -88,7 +88,7 @@ impl ElevenLabsStt {
     /// Create with custom options.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         model: Option<String>,
         language: Option<String>,
     ) -> Self {
@@ -111,7 +111,7 @@ impl ElevenLabsStt {
     }
 
     /// Get the API key, returning an error if not configured.
-    fn get_api_key(&self) -> Result<&Secret<String>> {
+    fn get_api_key(&self) -> Result<&SecretString> {
         self.api_key
             .as_ref()
             .ok_or_else(|| anyhow!("ElevenLabs API key not configured"))
@@ -299,13 +299,13 @@ mod tests {
         assert_eq!(provider.name(), "ElevenLabs Scribe");
         assert!(!provider.is_configured());
 
-        let configured = ElevenLabsStt::new(Some(Secret::new("test-key".into())));
+        let configured = ElevenLabsStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = ElevenLabsStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = ElevenLabsStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -314,7 +314,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = ElevenLabsStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             Some("scribe_v2".into()),
             Some("en".into()),
         );
@@ -414,7 +414,7 @@ mod tests {
                 .mount(&mock_server)
                 .await;
 
-            let provider = ElevenLabsStt::new(Some(Secret::new("test-api-key".into())))
+            let provider = ElevenLabsStt::new(Some(SecretString::from("test-api-key")))
                 .with_base_url(mock_server.uri());
 
             let request = TranscribeRequest {
@@ -447,7 +447,7 @@ mod tests {
                 .await;
 
             let provider = ElevenLabsStt::with_options(
-                Some(Secret::new("test-key".into())),
+                Some(SecretString::from("test-key")),
                 Some("scribe_v2".into()),
                 Some("fr".into()),
             )
@@ -484,7 +484,7 @@ mod tests {
                 .mount(&mock_server)
                 .await;
 
-            let provider = ElevenLabsStt::new(Some(Secret::new("test-key".into())))
+            let provider = ElevenLabsStt::new(Some(SecretString::from("test-key")))
                 .with_base_url(mock_server.uri());
 
             let request = TranscribeRequest {
@@ -511,7 +511,7 @@ mod tests {
                 .mount(&mock_server)
                 .await;
 
-            let provider = ElevenLabsStt::new(Some(Secret::new("key".into())))
+            let provider = ElevenLabsStt::new(Some(SecretString::from("key")))
                 .with_base_url(mock_server.uri());
 
             let request = TranscribeRequest {

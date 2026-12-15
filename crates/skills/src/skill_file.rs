@@ -285,7 +285,7 @@ fn load(content: &str, path: &Path) -> Result<Loaded> {
         .unwrap_or(raw_body)
         .to_string();
     let frontmatter = strip_one_leading_newline(frontmatter);
-    let raw_meta: RawMeta = serde_yaml::from_str(frontmatter)
+    let raw_meta: RawMeta = yaml_serde::from_str(frontmatter)
         .map_err(|error| Error::Parse(format!("invalid SKILL.md frontmatter: {error}")))?;
     let (preamble, tail, origin_text) = split_preserved(frontmatter);
     let raw = RawKnown {
@@ -485,7 +485,7 @@ fn render(
 }
 
 fn push_field(out: &mut String, key: &str, value: &str) -> Result<()> {
-    let rendered = serde_yaml::to_string(value)?;
+    let rendered = yaml_serde::to_string(value)?;
     let scalar = rendered
         .trim_start_matches("---")
         .trim_matches(|ch: char| ch == '\n' || ch == '\r');
@@ -502,7 +502,7 @@ fn agent_block(key: &str, ids: &[String]) -> Result<String> {
     }
     let mut out = format!("{key}:\n");
     for id in ids {
-        let rendered = serde_yaml::to_string(id)?;
+        let rendered = yaml_serde::to_string(id)?;
         let scalar = rendered
             .trim_start_matches("---")
             .trim_matches(|ch: char| ch == '\n' || ch == '\r');

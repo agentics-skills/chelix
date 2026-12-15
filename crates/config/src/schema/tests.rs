@@ -92,8 +92,7 @@ token = "felo-secret"
             .felo
             .token
             .as_ref()
-            .map(ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(ExposeSecret::expose_secret),
         Some("felo-secret")
     );
     let debug = format!(
@@ -136,7 +135,6 @@ request_timeout_secs = 45
             .token
             .iter()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .collect::<Vec<_>>(),
         vec!["ctx7-secret", "ctx7-reserve"]
     );
@@ -149,7 +147,6 @@ request_timeout_secs = 45
             .token
             .iter()
             .map(ExposeSecret::expose_secret)
-            .map(String::as_str)
             .collect::<Vec<_>>(),
         vec!["ctx7-secret", "ctx7-reserve"]
     );
@@ -195,8 +192,7 @@ request_timeout_secs = 45
             .linkup
             .token
             .as_ref()
-            .map(ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(ExposeSecret::expose_secret),
         Some("linkup-secret")
     );
     let debug = format!("{:?}", config.tools.linkup);
@@ -320,7 +316,7 @@ GITHUB_PERSONAL_ACCESS_TOKEN = "ghp-secret"
         .get("github")
         .and_then(|entry| entry.env.get("GITHUB_PERSONAL_ACCESS_TOKEN"))
         .map(ExposeSecret::expose_secret);
-    assert_eq!(secret.map(String::as_str), Some("ghp-secret"));
+    assert_eq!(secret, Some("ghp-secret"));
 
     let debug = format!("{:?}", config.mcp.servers.get("github").unwrap().env);
     assert!(!debug.contains("ghp-secret"));
@@ -350,7 +346,7 @@ token_url = "https://mcp.hubspot.com/oauth/v3/token"
         .and_then(|entry| entry.oauth.as_ref())
         .and_then(|oauth| oauth.client_secret.as_ref())
         .map(ExposeSecret::expose_secret);
-    assert_eq!(secret.map(String::as_str), Some("client-secret"));
+    assert_eq!(secret, Some("client-secret"));
 }
 
 #[test]
@@ -431,8 +427,7 @@ fn memory_api_key_parses_and_debug_redacts_secret() {
     assert_eq!(
         cfg.api_key
             .as_ref()
-            .map(secrecy::ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(secrecy::ExposeSecret::expose_secret),
         Some("embed_secret_token_value")
     );
     let debug = format!("{cfg:?}");
@@ -778,8 +773,7 @@ dimensions = 768
             .memory
             .api_key
             .as_ref()
-            .map(secrecy::ExposeSecret::expose_secret)
-            .map(String::as_str),
+            .map(secrecy::ExposeSecret::expose_secret),
         Some("secret")
     );
     assert_eq!(config.memory.dimensions, Some(768));

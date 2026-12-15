@@ -226,7 +226,7 @@ fn parse_input(params: Value) -> Result<GetFileContentsInput> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     async fn tool(
         base_url: String,
@@ -235,8 +235,7 @@ mod tests {
         GithubGetFileContentsTool,
         chelix_agents::test_support::ConfigFixture,
     ) {
-        let fixture =
-            crate::test_support::fixture(token.map(|value| Secret::new(value.to_string()))).await;
+        let fixture = crate::test_support::fixture(token.map(SecretString::from)).await;
         let tool = GithubGetFileContentsTool::new(Arc::new(GitHubClient::for_test(
             base_url,
             fixture.service.clone(),
@@ -454,8 +453,7 @@ mod tests {
 
     #[tokio::test]
     async fn non_file_entry_types_are_reported_as_unsupported() {
-        let fixture =
-            crate::test_support::fixture(Some(Secret::new("pat-token".to_string()))).await;
+        let fixture = crate::test_support::fixture(Some(SecretString::from("pat-token"))).await;
         for entry_type in ["symlink", "submodule"] {
             let mut server = mockito::Server::new_async().await;
             let call = server

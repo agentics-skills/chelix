@@ -10,13 +10,13 @@ use {
     async_trait::async_trait,
     bytes::Bytes,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
 };
 
 /// Google Cloud Text-to-Speech provider.
 pub struct GoogleTts {
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     voice: Option<String>,
     language_code: String,
     speaking_rate: f32,
@@ -128,7 +128,7 @@ impl GoogleTts {
     /// Google Cloud TTS v1 synthesis.
     async fn synthesize_cloud_v1(
         &self,
-        api_key: &Secret<String>,
+        api_key: &SecretString,
         request: SynthesizeRequest,
     ) -> Result<AudioOutput> {
         let voice_name = request
@@ -281,7 +281,7 @@ mod tests {
     #[test]
     fn language_prefix_extraction_handles_short_tags() {
         let config = GoogleTtsConfig {
-            api_key: Some(Secret::new("test".to_string())),
+            api_key: Some(SecretString::from("test")),
             language_code: Some("e".to_string()),
             ..Default::default()
         };

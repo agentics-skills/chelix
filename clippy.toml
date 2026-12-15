@@ -1,4 +1,4 @@
-# Reference: https://doc.rust-lang.org/nightly/clippy/lint_configuration.html
+# Reference: https://doc.rust-lang.org/1.100.1/clippy/lint_configuration.html
 
 avoid-breaking-exported-api  = false
 too-many-arguments-threshold = 999

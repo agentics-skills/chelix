@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-voice"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-voice"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow        = { workspace = true }
@@ -9,16 +10,16 @@ async-trait   = { workspace = true }
 base64        = { optional = true, workspace = true }
 bytes         = { workspace = true }
 chelix-config = { workspace = true }
-dirs          = { optional = true, version = "6" }
+dirs          = { optional = true, workspace = true }
 reqwest       = { features = ["multipart"], optional = true, workspace = true }
 secrecy       = { workspace = true }
 serde         = { workspace = true }
 serde_json    = { optional = true, workspace = true }
-tempfile      = { optional = true, version = "3" }
+tempfile      = { optional = true, workspace = true }
 tokio         = { features = ["process"], optional = true, workspace = true }
 tracing       = { optional = true, workspace = true }
-urlencoding   = { optional = true, version = "2" }
-which         = { optional = true, version = "7" }
+urlencoding   = { optional = true, workspace = true }
+which         = { optional = true, workspace = true }
 
 [features]
 default = ["runtime"]
@@ -37,7 +38,7 @@ runtime = [
 [dev-dependencies]
 serde_json = { workspace = true }
 tokio      = { features = ["macros", "test-util"], workspace = true }
-wiremock   = "0.6"
+wiremock   = { workspace = true }
 
 [lints]
 workspace = true

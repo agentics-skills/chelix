@@ -13,7 +13,7 @@ use {
         ChatMessage, CompletionOptions, LlmProvider, ToolChoice, collect_stream,
     },
     chelix_config::schema::{ProviderStreamTransport, WireApi},
-    secrecy::Secret,
+    secrecy::SecretString,
     tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
 };
 
@@ -74,7 +74,7 @@ async fn streaming_options_follow_the_actual_wire_format() {
             let (base_url, mut captured) = capture_server().await;
             let provider = configure_reasoning(
                 OpenAiProvider::new_with_name(
-                    Secret::new("test-key".into()),
+                    SecretString::from("test-key"),
                     "test-model".into(),
                     base_url,
                     "example".into(),

@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use secrecy::Secret;
+use secrecy::SecretString;
 
 use {async_trait::async_trait, serde_json::Value, tokio::sync::RwLock};
 
@@ -118,7 +118,7 @@ impl LiveProviderSetupService {
             entry.enabled = enabled;
         }
         if let Some(api_key) = api_key {
-            entry.api_key = Some(Secret::new(api_key.to_string()));
+            entry.api_key = Some(SecretString::from(api_key));
         }
         if let Some(base_url) = base_url {
             entry.base_url = (!base_url.is_empty()).then(|| base_url.to_string());

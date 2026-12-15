@@ -124,12 +124,11 @@ async fn build_memory_runtime(
         memory_pool,
     ));
     let memory_dirs_for_watch = memory_runtime_config.memory_dirs.clone();
-    let manager: chelix_memory::runtime::DynMemoryRuntime =
-        Arc::new(if let Some(embedder) = embedder {
-            chelix_memory::manager::MemoryManager::new(memory_runtime_config, store, embedder)
-        } else {
-            chelix_memory::manager::MemoryManager::keyword_only(memory_runtime_config, store)
-        });
+    let manager = Arc::new(if let Some(embedder) = embedder {
+        chelix_memory::manager::MemoryManager::new(memory_runtime_config, store, embedder)
+    } else {
+        chelix_memory::manager::MemoryManager::keyword_only(memory_runtime_config, store)
+    });
 
     // Initial sync + periodic re-sync (15min with watcher, 5min without).
     let sync_manager = Arc::clone(&manager);
@@ -175,7 +174,7 @@ async fn build_memory_runtime(
                                     Some(p.clone())
                                 },
                                 chelix_memory::watcher::WatchEvent::Removed(p) => {
-                                    if let Err(e) = watcher_manager.sync().await {
+                                    if let Err(e) = watcher_manager.sync_after_removal(p).await {
                                         tracing::warn!(
                                             path = %p.display(),
                                             error = %e,

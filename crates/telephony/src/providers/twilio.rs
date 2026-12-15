@@ -6,10 +6,10 @@
 use {
     async_trait::async_trait,
     bytes::Bytes,
-    hmac::{Hmac, Mac},
+    hmac::{Hmac, KeyInit, Mac},
     http::HeaderMap,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     sha1::Sha1,
     tracing::{debug, warn},
 };
@@ -24,13 +24,13 @@ type HmacSha1 = Hmac<Sha1>;
 /// Twilio provider implementation.
 pub struct TwilioProvider {
     account_sid: String,
-    auth_token: Secret<String>,
+    auth_token: SecretString,
     client: Client,
     base_url: String,
 }
 
 impl TwilioProvider {
-    pub fn new(account_sid: String, auth_token: Secret<String>) -> Self {
+    pub fn new(account_sid: String, auth_token: SecretString) -> Self {
         Self {
             base_url: format!("https://api.twilio.com/2010-04-01/Accounts/{account_sid}"),
             account_sid,
@@ -50,7 +50,7 @@ impl TwilioProvider {
     fn basic_auth(&self) -> (String, String) {
         (
             self.account_sid.clone(),
-            self.auth_token.expose_secret().clone(),
+            self.auth_token.expose_secret().to_owned(),
         )
     }
 }
@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn build_answer_response_with_message_and_gather() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let resp = provider
             .build_answer_response(Some("Hello caller"), Some("https://example.com/gather"));
         let twiml = std::str::from_utf8(&resp).unwrap_or("");
@@ -455,7 +455,7 @@ mod tests {
 
     #[test]
     fn build_gather_responses_escape_action_url_attributes() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let url = "https://example.com/gather?foo=1&bar=\"two\"";
 
         let answer = provider.build_answer_response(Some("Hello"), Some(url));
@@ -489,7 +489,7 @@ mod tests {
 
     #[test]
     fn build_play_response_escapes_audio_url_text() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let resp =
             provider.build_play_response("https://cdn.example.com/tts.mp3?codec=mulaw&rate=8000");
         let twiml = std::str::from_utf8(&resp).unwrap_or("");
@@ -500,7 +500,7 @@ mod tests {
 
     #[test]
     fn build_hangup_response_is_valid_twiml() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let resp = provider.build_hangup_response();
         let twiml = std::str::from_utf8(&resp).unwrap_or("");
         assert!(twiml.contains("<Hangup/>"));
@@ -508,7 +508,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_completed_status() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let body = b"CallSid=CA123&CallStatus=completed";
         let headers = HeaderMap::new();
         let event = provider
@@ -528,7 +528,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_speech_result() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let body = b"CallSid=CA456&SpeechResult=hello%20world&Confidence=0.92";
         let headers = HeaderMap::new();
         let event = provider
@@ -547,7 +547,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_speech_result_with_in_progress_status() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let body =
             b"CallSid=CA456&CallStatus=in-progress&SpeechResult=hello%20world&Confidence=0.92";
         let headers = HeaderMap::new();
@@ -570,7 +570,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_dtmf_digits() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let body = b"CallSid=CA789&Digits=123";
         let headers = HeaderMap::new();
         let event = provider
@@ -584,7 +584,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_dtmf_digits_with_in_progress_status() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("TOKEN".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("TOKEN"));
         let body = b"CallSid=CA789&CallStatus=in-progress&Digits=123";
         let headers = HeaderMap::new();
         let event = provider
@@ -604,7 +604,7 @@ mod tests {
 
     #[test]
     fn twilio_debug_redacts_token() {
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("super-secret".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("super-secret"));
         let debug_str = format!("{provider:?}");
         assert!(!debug_str.contains("super-secret"));
         assert!(debug_str.contains("[REDACTED]"));
@@ -613,7 +613,7 @@ mod tests {
     #[test]
     fn build_answer_notify_mode_includes_hangup() {
         // When gather_url is None (notify mode), TwiML should include <Hangup/>
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("T".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("T"));
         let resp = provider.build_answer_response(Some("Your appointment is tomorrow"), None);
         let twiml = std::str::from_utf8(&resp).unwrap_or("");
         assert!(twiml.contains("Your appointment is tomorrow"));
@@ -624,7 +624,7 @@ mod tests {
     #[test]
     fn play_tts_twiml_includes_gather_continuation() {
         // play_tts generates TwiML with <Gather> after <Say> to keep the call alive
-        let provider = TwilioProvider::new("AC_TEST".into(), Secret::new("T".into()));
+        let provider = TwilioProvider::new("AC_TEST".into(), SecretString::from("T"));
         // We can't test play_tts directly (it needs HTTP), but we can test the TwiML pattern
         // by looking at build_gather_response which is similar.
         let resp = provider.build_gather_response(
@@ -667,7 +667,7 @@ mod tests {
         let base_url =
             serve_twilio_response("401 Unauthorized", r#"{"message":"auth failed"}"#).await;
         let provider =
-            TwilioProvider::new("AC_TEST".into(), Secret::new("T".into())).with_base_url(base_url);
+            TwilioProvider::new("AC_TEST".into(), SecretString::from("T")).with_base_url(base_url);
 
         let error = provider
             .get_call_status("CA123")

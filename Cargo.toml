@@ -123,109 +123,109 @@ unwrap_used = "deny"
 edition      = "2024"
 license      = "MIT"
 repository   = "https://github.com/agentics-skills/chelix"
-rust-version = "1.95"
+rust-version = "1.100.1"
 version      = "0.1.0"
 
 [workspace.dependencies]
 # APNS
 a2 = { default-features = false, features = ["ring"], version = "0.10" }
 # Async runtime
-tokio = { features = ["full"], version = "1" }
+tokio = { features = ["full"], version = "1.54.1" }
 # HTTP/WS server
-askama     = "0.15"
+askama     = "0.16.1"
 axum       = { features = ["ws"], version = "0.8" }
-axum-extra = "0.10"
+axum-extra = "0.12.6"
 # Serialization
 serde      = { features = ["derive"], version = "1" }
-serde_json = { features = ["preserve_order"], version = "1" }
+serde_json = { features = ["preserve_order"], version = "1.0.157" }
 # Error handling
-anyhow    = "1"
-thiserror = "2"
+anyhow    = "1.0.105"
+thiserror = "2.0.21"
 # Logging
 tracing            = "0.1"
 tracing-subscriber = { features = ["env-filter", "json"], version = "0.3" }
 # CLI
-clap = { features = ["derive", "env"], version = "4" }
+clap = { features = ["derive", "env"], version = "4.6.10" }
 # Database
-sqlx = { features = ["migrate", "runtime-tokio", "sqlite"], version = "0.9" }
+sqlx = { features = ["migrate", "runtime-tokio", "sqlite"], version = "0.9.1" }
 # HTTP client
-reqwest = { features = ["form", "json", "multipart", "query", "socks", "stream"], version = "0.13" }
+reqwest = { features = ["form", "json", "multipart", "query", "socks", "stream"], version = "0.13.5" }
 # UUID
-uuid = { features = ["v4"], version = "1" }
+uuid = { features = ["v4"], version = "1.29.3" }
 # Async
-arc-swap     = "1.9"
+arc-swap     = "1.9.5"
 async-stream = "0.3"
-async-trait  = "0.1"
+async-trait  = "0.1.92"
 directories  = "6"
+dirs         = "7.0.0"
 dotenvy      = "0.15"
-futures      = "0.3"
-indexmap     = { features = ["serde"], version = "2" }
-once_cell    = "1"
-tokio-stream = "0.1"
-tokio-test   = "0.4"
-tokio-util   = "0.7"
+futures      = "0.3.34"
+indexmap     = { features = ["serde"], version = "2.14.2" }
+tokio-stream = "0.1.19"
+tokio-test   = "0.4.6"
+tokio-util   = "0.7.20"
 # Config formats
-base64            = "0.22"
-bytemuck          = { features = ["derive"], version = "1" }
-bytes             = "1"
+base64            = "0.23.1"
+bytemuck          = { features = ["derive"], version = "1.25.2" }
+bytes             = "1.12.2"
 fd-lock           = "4"
-gix               = "0.83"
+gix               = "0.91.0"
 hex               = "0.4"
-hmac              = "0.12"
-jsonschema        = { default-features = false, version = "0.49" }
+hmac              = "0.13.0"
+jsonschema        = { default-features = false, version = "0.65.0" }
 mockito           = "1.7"
-serde_yaml        = "0.9"
-tokio-tungstenite = "0.26"
-toml              = "0.8"
-toml_edit         = "0.22"
+tokio-tungstenite = "0.30.0"
+toml              = "1.2.3"
+toml_edit         = "0.25.21"
+yaml_serde        = "0.10.7"
 # Not called directly: pulled in transitively (native-tls, ece/web-push,
 # webauthn-attestation-ca) and declared here only to unify the `vendored`
 # feature, which builds OpenSSL from source. Required for cross-compiling the
 # static musl Linux binary, where no system OpenSSL exists.
-openssl  = { features = ["vendored"], version = "0.10" }
-rand     = "0.10"
+openssl  = { features = ["vendored"], version = "0.10.82" }
+rand     = "0.10.4"
 ring     = "0.17"
-secrecy  = { features = ["serde"], version = "0.8" }
-sha1     = "0.10"
-sha2     = "0.10"
-sysinfo  = "0.34"
+secrecy  = { features = ["serde"], version = "0.10.3" }
+sha1     = "0.11.0"
+sha2     = "0.11.3"
+sysinfo  = "0.40.5"
 teloxide = { features = ["macros"], version = "0.17" }
 # TLS / certificate generation
-rcgen          = "0.13"
-rustls         = { features = ["ring"], version = "0.23" }
-rustls-pemfile = "2"
-time           = { features = ["serde-human-readable"], version = "0.3" }
-tokio-rustls   = "0.26"
+rcgen        = "0.14.12"
+rustls       = "0.23.48"
+time         = { features = ["serde-human-readable"], version = "0.3.55" }
+tokio-rustls = "0.26.6"
 # Cryptography / authentication
-argon2           = "0.5"
-chacha20poly1305 = { features = ["std"], version = "0.10" }
-p256             = "0.13"
+argon2           = "0.6.0"
+chacha20poly1305 = { features = ["alloc"], version = "0.11.0" }
+p256             = "0.13.2"
 subtle           = "2"
-webauthn-rs      = "0.5"
+webauthn-rs      = "0.5.5"
 # Web / HTTP utilities
-dashmap     = "6"
-hostname    = "0.4"
-http        = "1"
-hyper-util  = { features = ["client-legacy", "http1", "http2", "server-auto", "service", "tokio"], version = "0.1" }
-tower       = "0.5"
-tower-http  = "0.6"
-url         = "2"
-urlencoding = "2"
-web-push    = "0.11"
+dashmap               = "6.2.1"
+hostname              = "0.4"
+http                  = "1.6.0"
+http_encoding_headers = { default-features = false, version = "0.2.0" }
+hyper-util            = { features = ["client-legacy", "http1", "http2", "server-auto", "service", "tokio"], version = "0.1.21" }
+tower                 = "0.5"
+tower-http            = "0.7.1"
+url                   = "2.5.9"
+urlencoding           = "2.1.3"
+web-push              = "0.11"
 # Metrics
-metrics                     = "0.24.6"
-metrics-exporter-prometheus = "0.16"
-metrics-tracing-context     = "0.16"
+metrics                     = "0.25.1"
+metrics-exporter-prometheus = "0.19.0"
+metrics-tracing-context     = "0.19.0"
 # Content processing
 content_inspector = "0.2.4"
 image             = { default-features = false, features = ["jpeg", "png", "webp"], version = "0.25" }
-ipnet             = "2"
-mdns-sd           = "0.20.2"
+ipnet             = "2.12.3"
+mdns-sd           = "0.22.1"
 mime_guess        = "2"
-pulldown-cmark    = { default-features = false, version = "0.13.4" }
-regex             = "1"
+pulldown-cmark    = { default-features = false, version = "0.13.6" }
+regex             = "1.13.2"
 # Code splitting (tree-sitter based)
-text-splitter          = { default-features = false, features = ["code"], version = "0.29" }
+text-splitter          = { default-features = false, features = ["code"], version = "0.33.6" }
 tree-sitter-bash       = "0.25"
 tree-sitter-c          = "0.24"
 tree-sitter-cpp        = "0.23"
@@ -235,33 +235,36 @@ tree-sitter-html       = "0.23"
 tree-sitter-java       = "0.23"
 tree-sitter-javascript = "0.25"
 tree-sitter-json       = "0.24"
-tree-sitter-md         = "0.5"
+tree-sitter-md         = "0.5.4"
 tree-sitter-python     = "0.25"
 tree-sitter-ruby       = "0.23"
 tree-sitter-rust       = "0.24"
 tree-sitter-toml-ng    = "0.7"
 tree-sitter-typescript = "0.23"
 # Allocator
-tikv-jemallocator = "0.6"
+tikv-jemallocator = "0.8.0"
 # Filesystem / archiving
-chrono                = "0.4"
+chrono                = "0.4.45"
 chrono-tz             = { features = ["serde"], version = "0.10" }
-cron                  = "0.13"
-flate2                = "1"
-grep-regex            = "0.1"
-grep-searcher         = "0.1"
+cron                  = "0.17.0"
+flate2                = "1.1.11"
+grep-regex            = "0.1.15"
+grep-searcher         = "0.1.18"
 include_dir           = "0.7"
-notify-debouncer-full = "0.7"
-pdf-extract           = "0.10"
-rmux-core             = "0.9"
-rmux-pty              = "0.9"
-rstest                = "0.25"
-serial_test           = "3"
-tar                   = "0.4"
-tempfile              = "3"
-walkdir               = "2"
-which                 = "8"
-zeroize               = { features = ["derive"], version = "1" }
+notify-debouncer-full = "0.8.0"
+pdf-extract           = "0.12.1"
+rmux-core             = { git = "https://github.com/agentics-skills/rmux", rev = "1f10b990698e0ead3a23503fc540e86027fca033" }
+rmux-pty              = { git = "https://github.com/agentics-skills/rmux", rev = "1f10b990698e0ead3a23503fc540e86027fca033" }
+rstest                = "0.29.1"
+serial_test           = "4.0.1"
+tar                   = "0.4.46"
+tempfile              = "3.27.0"
+walkdir               = "2.5.1"
+which                 = "8.0.7"
+zeroize               = { features = ["derive"], version = "1.9.2" }
+# Benchmarks and test fixtures
+divan    = { package = "codspeed-divan-compat", version = "6.1.0" }
+wiremock = "0.6.5"
 
 # Workspace crates
 chelix-agents           = { path = "crates/agents" }

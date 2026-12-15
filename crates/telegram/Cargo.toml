@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-telegram"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-telegram"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 async-trait     = { workspace = true }

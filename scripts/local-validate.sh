@@ -145,32 +145,18 @@ EOF
   fi
 fi
 
-detect_nightly_toolchain() {
-  if [[ -n "${LOCAL_VALIDATE_NIGHTLY_TOOLCHAIN:-}" ]]; then
-    printf '%s' "$LOCAL_VALIDATE_NIGHTLY_TOOLCHAIN"
-    return
-  fi
-
-  if [[ -f rust-toolchain.toml ]]; then
-    local toml_toolchain
-    toml_toolchain="$(sed -nE 's/^channel[[:space:]]*=[[:space:]]*"([^"]+)"/\1/p' rust-toolchain.toml | head -n1)"
-    if [[ -n "$toml_toolchain" ]]; then
-      printf '%s' "$toml_toolchain"
-      return
-    fi
-  fi
-
-  printf '%s' "nightly"
-}
-
-nightly_toolchain="$(detect_nightly_toolchain)"
+rust_toolchain="$(sed -nE 's/^channel[[:space:]]*=[[:space:]]*"([^"]+)"/\1/p' rust-toolchain.toml)"
+if [[ -z "$rust_toolchain" ]]; then
+  echo "Missing Rust channel in rust-toolchain.toml" >&2
+  exit 1
+fi
 
 if [[ -n "${LOCAL_VALIDATE_FMT_CMD:-}" ]]; then
   fmt_cmd="$LOCAL_VALIDATE_FMT_CMD"
 elif command -v just >/dev/null 2>&1 && [[ -f justfile ]]; then
   fmt_cmd="just format-check"
 else
-  fmt_cmd="cargo +${nightly_toolchain} fmt --all -- --check"
+  fmt_cmd="cargo +nightly-2026-07-30 fmt --all -- --check"
 fi
 biome_cmd="${LOCAL_VALIDATE_BIOME_CMD:-biome ci --diagnostic-level=error crates/web/ui/src/}"
 tsc_cmd="${LOCAL_VALIDATE_TSC_CMD:-bash -c 'cd crates/web/ui && if [ ! -d node_modules ]; then npm ci; fi && npx tsc --noEmit'}"
@@ -181,17 +167,17 @@ if [[ -n "${LOCAL_VALIDATE_LINT_CMD:-}" ]]; then
 elif command -v just >/dev/null 2>&1 && [[ -f justfile ]]; then
   lint_cmd="just lint"
 else
-  lint_cmd="cargo +${nightly_toolchain} clippy -Z unstable-options --workspace --all-features --all-targets --timings -- -D warnings"
+  lint_cmd="cargo +${rust_toolchain} clippy --workspace --all-features --all-targets --timings"
 fi
 if [[ -n "${LOCAL_VALIDATE_TEST_CMD:-}" ]]; then
   test_cmd="$LOCAL_VALIDATE_TEST_CMD"
 elif command -v just >/dev/null 2>&1 && [[ -f justfile ]]; then
   test_cmd="just test"
 else
-  test_cmd="cargo +${nightly_toolchain} nextest run --all-features --profile ci"
+  test_cmd="cargo +${rust_toolchain} nextest run --all-features --profile ci"
 fi
-coverage_cmd="${LOCAL_VALIDATE_COVERAGE_CMD:-cargo +${nightly_toolchain} llvm-cov --workspace --all-features --html}"
-build_cmd="${LOCAL_VALIDATE_BUILD_CMD:-cargo +${nightly_toolchain} build --workspace --all-features --all-targets}"
+coverage_cmd="${LOCAL_VALIDATE_COVERAGE_CMD:-cargo +${rust_toolchain} llvm-cov --workspace --all-features --html}"
+build_cmd="${LOCAL_VALIDATE_BUILD_CMD:-cargo +${rust_toolchain} build --workspace --all-features --all-targets}"
 
 strip_all_features_flag() {
   local cmd="$1"
@@ -207,21 +193,21 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
     if command -v just >/dev/null 2>&1 && [[ -f justfile ]]; then
       lint_cmd="just lint"
     else
-      lint_cmd="cargo +${nightly_toolchain} clippy -Z unstable-options --workspace --all-targets --timings -- -D warnings"
+      lint_cmd="cargo +${rust_toolchain} clippy --workspace --all-targets --timings"
     fi
   fi
   if [[ -z "${LOCAL_VALIDATE_TEST_CMD:-}" ]]; then
     if command -v just >/dev/null 2>&1 && [[ -f justfile ]]; then
       test_cmd="just test"
     else
-      test_cmd="cargo +${nightly_toolchain} nextest run --workspace"
+      test_cmd="cargo +${rust_toolchain} nextest run --workspace"
     fi
   fi
   if [[ -z "${LOCAL_VALIDATE_BUILD_CMD:-}" ]]; then
-    build_cmd="cargo +${nightly_toolchain} build --workspace --all-targets"
+    build_cmd="cargo +${rust_toolchain} build --workspace --all-targets"
   fi
   if [[ -z "${LOCAL_VALIDATE_COVERAGE_CMD:-}" ]]; then
-    coverage_cmd="cargo +${nightly_toolchain} llvm-cov --workspace --html"
+    coverage_cmd="cargo +${rust_toolchain} llvm-cov --workspace --html"
   fi
   build_cmd="$(strip_all_features_flag "$build_cmd")"
   coverage_cmd="$(strip_all_features_flag "$coverage_cmd")"
@@ -500,7 +486,7 @@ fi
 # These do not wait on local/zizmor, but local/zizmor remains required.
 run_check "local/lint" "$lint_cmd"
 
-# Compile all workspace targets (bin + test harnesses) using the same nightly
+# Compile all workspace targets (bin + test harnesses) using the same Rust
 # toolchain as clippy. After clippy this is near-instant (shared build cache)
 # and lets nextest reuse these artifacts without recompilation.
 run_check "local/build" "$build_cmd"

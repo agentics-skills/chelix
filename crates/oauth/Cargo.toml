@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-oauth"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-oauth"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 base64         = { workspace = true }

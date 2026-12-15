@@ -462,7 +462,7 @@ mod tests {
                 cfg.memory.user_profile_write_mode =
                     chelix_config::UserProfileWriteMode::ExplicitOnly;
                 cfg.memory.url = Some("http://127.0.0.1:8080".into());
-                cfg.memory.api_key = Some(secrecy::Secret::new("secret".into()));
+                cfg.memory.api_key = Some(secrecy::SecretString::from("secret"));
                 cfg.memory.dimensions = Some(3);
                 cfg.memory.citations = chelix_config::MemoryCitationsMode::Off;
                 cfg.memory.disable_rag = true;
@@ -548,8 +548,7 @@ mod tests {
                 .memory
                 .api_key
                 .as_ref()
-                .map(secrecy::ExposeSecret::expose_secret)
-                .map(String::as_str),
+                .map(secrecy::ExposeSecret::expose_secret),
             Some("secret")
         );
         assert_eq!(

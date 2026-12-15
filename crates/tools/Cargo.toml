@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-tools"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-tools"
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 bundled-skills = ["chelix-skills/bundled-skills"]
@@ -25,6 +26,7 @@ chelix-service-traits = { workspace = true }
 chelix-sessions       = { workspace = true }
 chelix-skills         = { workspace = true }
 futures               = { workspace = true }
+hex                   = { workspace = true }
 image                 = { workspace = true }
 reqwest               = { workspace = true }
 secrecy               = { workspace = true }

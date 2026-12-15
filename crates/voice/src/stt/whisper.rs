@@ -10,7 +10,7 @@ use {
         Client,
         multipart::{Form, Part},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Deserialize,
 };
 
@@ -29,7 +29,7 @@ const DEFAULT_MODEL: &str = "whisper-1";
 #[derive(Clone)]
 pub struct WhisperStt {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     base_url: String,
     model: String,
     language: Option<String>,
@@ -61,20 +61,20 @@ impl WhisperStt {
 
     /// Create a new Whisper STT provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self::with_options(api_key, None, None, None)
     }
 
     /// Create with custom model (no base URL or language override).
     #[must_use]
-    pub fn with_model(api_key: Option<Secret<String>>, model: Option<String>) -> Self {
+    pub fn with_model(api_key: Option<SecretString>, model: Option<String>) -> Self {
         Self::with_options(api_key, None, model, None)
     }
 
     /// Create with custom base URL, model, and language.
     #[must_use]
     pub fn with_options(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         base_url: Option<String>,
         model: Option<String>,
         language: Option<String>,
@@ -223,13 +223,13 @@ mod tests {
         assert_eq!(provider.name(), "OpenAI Whisper");
         assert!(!provider.is_configured());
 
-        let configured = WhisperStt::new(Some(Secret::new("test-key".into())));
+        let configured = WhisperStt::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = WhisperStt::new(Some(Secret::new("super-secret-key".into())));
+        let provider = WhisperStt::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -260,7 +260,7 @@ mod tests {
     #[test]
     fn test_with_options() {
         let provider = WhisperStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             None,
             Some("whisper-large-v3".into()),
             None,
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn test_with_options_sets_model_and_language() {
         let provider = WhisperStt::with_options(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             None,
             Some("whisper-large-v3".into()),
             Some("ru".into()),
@@ -299,14 +299,14 @@ mod tests {
 
     #[test]
     fn test_with_options_defaults() {
-        let provider = WhisperStt::with_options(Some(Secret::new("key".into())), None, None, None);
+        let provider = WhisperStt::with_options(Some(SecretString::from("key")), None, None, None);
         assert_eq!(provider.model, DEFAULT_MODEL);
         assert!(provider.language.is_none());
     }
 
     #[test]
     fn test_new_delegates_to_with_options() {
-        let provider = WhisperStt::new(Some(Secret::new("key".into())));
+        let provider = WhisperStt::new(Some(SecretString::from("key")));
         assert_eq!(provider.model, DEFAULT_MODEL);
         assert!(provider.language.is_none());
     }
@@ -314,7 +314,7 @@ mod tests {
     #[test]
     fn test_debug_includes_language() {
         let provider = WhisperStt::with_options(
-            Some(Secret::new("super-secret-key".into())),
+            Some(SecretString::from("super-secret-key")),
             None,
             Some("whisper-large-v3".into()),
             Some("ru".into()),

@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-media"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-media"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 image      = { workspace = true }

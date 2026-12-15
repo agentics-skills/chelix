@@ -2,7 +2,7 @@
 use {
     chelix_oauth::{OAuthConfig, OAuthFlow, TokenStore, pkce::generate_pkce},
     mockito::Matcher,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
 };
 
 #[test]
@@ -137,7 +137,7 @@ async fn oauth_flow_exchange_sends_client_secret_when_configured() {
 
     let flow = OAuthFlow::new(OAuthConfig {
         client_id: "client-123".into(),
-        client_secret: Some(Secret::new("secret-456".into())),
+        client_secret: Some(SecretString::from("secret-456")),
         auth_url: format!("{}/authorize", server.url()),
         token_url: format!("{}{}", server.url(), token_path),
         redirect_uri: "http://127.0.0.1:9876/auth/callback".into(),
@@ -158,8 +158,8 @@ fn token_store_roundtrip() {
 
     let store = TokenStore::with_path(path);
     let tokens = chelix_oauth::OAuthTokens {
-        access_token: Secret::new("test-access".into()),
-        refresh_token: Some(Secret::new("test-refresh".into())),
+        access_token: SecretString::from("test-access"),
+        refresh_token: Some(SecretString::from("test-refresh")),
         id_token: None,
         account_id: None,
         expires_at: Some(9999999999),
@@ -172,10 +172,7 @@ fn token_store_roundtrip() {
         .expect("should load saved tokens");
     assert_eq!(loaded.access_token.expose_secret(), "test-access");
     assert_eq!(
-        loaded
-            .refresh_token
-            .as_ref()
-            .map(|s| s.expose_secret().as_str()),
+        loaded.refresh_token.as_ref().map(|s| s.expose_secret()),
         Some("test-refresh")
     );
     assert_eq!(loaded.expires_at, Some(9999999999));

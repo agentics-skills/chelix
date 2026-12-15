@@ -307,7 +307,7 @@ fn verify_sha256(path: &Path, expected: &str) -> Result<(), UpdateError> {
         }
         hasher.update(&buf[..n]);
     }
-    let actual = format!("{:x}", hasher.finalize());
+    let actual = hex::encode(hasher.finalize());
     if actual != expected {
         tracing::error!(expected, actual, "SHA-256 checksum mismatch");
         return Err(UpdateError::ChecksumMismatch);

@@ -191,7 +191,7 @@ fn parse_input(params: Value) -> Result<SearchRepositoriesInput> {
 
 #[cfg(test)]
 mod tests {
-    use {super::*, secrecy::Secret};
+    use {super::*, secrecy::SecretString};
 
     async fn tool(
         base_url: String,
@@ -200,8 +200,7 @@ mod tests {
         GithubSearchRepositoriesTool,
         chelix_agents::test_support::ConfigFixture,
     ) {
-        let fixture =
-            crate::test_support::fixture(token.map(|value| Secret::new(value.to_string()))).await;
+        let fixture = crate::test_support::fixture(token.map(SecretString::from)).await;
         let tool = GithubSearchRepositoriesTool::new(Arc::new(GitHubClient::for_test(
             base_url,
             fixture.service.clone(),
@@ -454,7 +453,7 @@ mod tests {
         fixture
             .service
             .update(|config| {
-                config.tools.github.pat = Some(Secret::new("next".to_string()));
+                config.tools.github.pat = Some(SecretString::from("next"));
                 config.tools.github.request_timeout_secs = 1;
                 Ok(())
             })

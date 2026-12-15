@@ -107,18 +107,16 @@ pub fn approval_manager_from_config(config: &chelix_config::ChelixConfig) -> App
 
 // ── Memory / process diagnostics ─────────────────────────────────────────────
 
-pub(crate) fn process_rss_bytes() -> u64 {
-    let mut sys = sysinfo::System::new();
-    let Some(pid) = sysinfo::get_current_pid().ok() else {
-        return 0;
-    };
+pub(crate) fn process_rss_bytes() -> anyhow::Result<u64> {
+    let mut sys = sysinfo::System::new()?;
+    let pid = sysinfo::get_current_pid()?;
     sys.refresh_memory();
     sys.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::Some(&[pid]),
         false,
         sysinfo::ProcessRefreshKind::nothing().with_memory(),
     );
-    sys.process(pid).map(|p| p.memory()).unwrap_or(0)
+    Ok(sys.process(pid).map(|p| p.memory()).unwrap_or(0))
 }
 
 pub(crate) struct StartupMemProbe {
@@ -127,24 +125,24 @@ pub(crate) struct StartupMemProbe {
 }
 
 impl StartupMemProbe {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new() -> anyhow::Result<Self> {
         let enabled = env_flag_enabled("CHELIX_STARTUP_MEM_TRACE");
         let last_rss_bytes = if enabled {
-            process_rss_bytes()
+            process_rss_bytes()?
         } else {
             0
         };
-        Self {
+        Ok(Self {
             enabled,
             last_rss_bytes,
-        }
+        })
     }
 
-    pub(crate) fn checkpoint(&mut self, stage: &str) {
+    pub(crate) fn checkpoint(&mut self, stage: &str) -> anyhow::Result<()> {
         if !self.enabled {
-            return;
+            return Ok(());
         }
-        let rss_bytes = process_rss_bytes();
+        let rss_bytes = process_rss_bytes()?;
         let delta_bytes = rss_bytes as i128 - self.last_rss_bytes as i128;
         self.last_rss_bytes = rss_bytes;
 
@@ -154,6 +152,7 @@ impl StartupMemProbe {
             delta_bytes = delta_bytes as i64,
             "startup memory checkpoint"
         );
+        Ok(())
     }
 }
 

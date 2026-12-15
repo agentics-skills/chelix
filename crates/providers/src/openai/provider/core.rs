@@ -16,7 +16,7 @@ use super::super::{OpenAiProvider, OpenAiReasoningMetadata};
 
 impl OpenAiProvider {
     pub fn new_with_name(
-        api_key: secrecy::Secret<String>,
+        api_key: secrecy::SecretString,
         model: String,
         base_url: String,
         provider_name: String,
@@ -385,7 +385,7 @@ pub(super) mod tests {
 
     fn test_provider() -> OpenAiProvider {
         OpenAiProvider::new_with_name(
-            secrecy::Secret::new("test-key".to_string()),
+            secrecy::SecretString::from("test-key"),
             "gpt-5.2".to_string(),
             "https://api.openai.com/v1".to_string(),
             "openai".to_string(),

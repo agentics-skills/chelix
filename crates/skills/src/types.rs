@@ -72,13 +72,13 @@ pub(crate) fn deserialize_agent_list<'de, D>(deserializer: D) -> Result<Vec<Stri
 where
     D: Deserializer<'de>,
 {
-    let value = serde_yaml::Value::deserialize(deserializer)?;
+    let value = yaml_serde::Value::deserialize(deserializer)?;
     match value {
-        serde_yaml::Value::Null => Ok(Vec::new()),
-        serde_yaml::Value::Sequence(items) => items
+        yaml_serde::Value::Null => Ok(Vec::new()),
+        yaml_serde::Value::Sequence(items) => items
             .into_iter()
             .map(|item| match item {
-                serde_yaml::Value::String(id) => Ok(id),
+                yaml_serde::Value::String(id) => Ok(id),
                 _ => Err(de::Error::custom("agent id must be a string")),
             })
             .collect(),

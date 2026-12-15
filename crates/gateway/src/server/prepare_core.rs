@@ -28,7 +28,7 @@ use {
         SessionKey, metadata::SqliteSessionMetadata, session_events::SessionEventBus,
         store::SessionStore,
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     std::{path::PathBuf, sync::Arc},
     tracing::{debug, info, warn},
 };
@@ -78,8 +78,8 @@ pub async fn prepare_gateway_core(
     let config_env_overrides = config.env.clone();
     let instance_slug_value = super::helpers::instance_slug(&config)?;
     let sandbox_container_prefix = super::helpers::sandbox_container_prefix(&instance_slug_value);
-    let mut startup_mem_probe = StartupMemProbe::new();
-    startup_mem_probe.checkpoint("prepare_gateway.start");
+    let mut startup_mem_probe = StartupMemProbe::new()?;
+    startup_mem_probe.checkpoint("prepare_gateway.start")?;
 
     // CLI --no-tls overrides config file TLS setting.
     if no_tls {
@@ -131,7 +131,7 @@ pub async fn prepare_gateway_core(
             ),
         }
     }
-    startup_mem_probe.checkpoint("providers.registry.initialized");
+    startup_mem_probe.checkpoint("providers.registry.initialized")?;
 
     // Create shared approval manager from config.
     let approval_manager = Arc::new(approval_manager_from_config(&config));
@@ -231,11 +231,11 @@ pub async fn prepare_gateway_core(
                         enabled: entry.enabled,
                         request_timeout_secs: entry.request_timeout_secs,
                         transport,
-                        url: entry.url.clone().map(Secret::new),
+                        url: entry.url.clone().map(SecretString::from),
                         headers: entry
                             .headers
                             .iter()
-                            .map(|(key, value)| (key.clone(), Secret::new(value.clone())))
+                            .map(|(key, value)| (key.clone(), SecretString::from(value.clone())))
                             .collect(),
                         oauth,
                         display_name: entry.display_name.clone(),
@@ -255,7 +255,7 @@ pub async fn prepare_gateway_core(
         ));
         services.mcp = live_mcp.clone() as Arc<dyn crate::services::McpService>;
     }
-    startup_mem_probe.checkpoint("services.core_wired");
+    startup_mem_probe.checkpoint("services.core_wired")?;
 
     // Initialize data directory and SQLite database.
     let data_dir = data_dir.unwrap_or_else(chelix_config::data_dir);
@@ -330,7 +330,7 @@ pub async fn prepare_gateway_core(
         .await
         .expect("failed to run vault migrations");
 
-    startup_mem_probe.checkpoint("sqlite.migrations.complete");
+    startup_mem_probe.checkpoint("sqlite.migrations.complete")?;
 
     #[cfg(feature = "vault")]
     let (vault, auto_unsealed_vault): (Option<Arc<chelix_vault::Vault>>, bool) = {
@@ -676,10 +676,7 @@ pub async fn prepare_gateway_core(
     )?);
 
     // ── Upstream proxy (user-configured) ─────────────────────────────────
-    let upstream_proxy = config
-        .upstream_proxy
-        .as_ref()
-        .map(|s| s.expose_secret().as_str());
+    let upstream_proxy = config.upstream_proxy.as_ref().map(|s| s.expose_secret());
     if let Some(url) = upstream_proxy {
         chelix_common::http_client::set_upstream_proxy(url);
         let redacted = chelix_common::http_client::redact_proxy_url(url);
@@ -727,7 +724,7 @@ pub async fn prepare_gateway_core(
     services = services.with_session_share_store(Arc::clone(&session_share_store));
     services = services.with_voice_persona_store(Arc::clone(&voice_persona_store));
     services = services.with_agents_config(Arc::clone(&agents_config));
-    startup_mem_probe.checkpoint("channels.initialized");
+    startup_mem_probe.checkpoint("channels.initialized")?;
 
     // ── Hook discovery & registration ─────────────────────────────────────
     seed_default_workspace_markdown_files();
@@ -747,7 +744,7 @@ pub async fn prepare_gateway_core(
     let memory_manager =
         init_memory::init_memory_system(&config, &data_dir, config.server.db_pool_max_connections)
             .await?;
-    startup_mem_probe.checkpoint("memory_manager.initialized");
+    startup_mem_probe.checkpoint("memory_manager.initialized")?;
 
     // Wire live session service.
     {
@@ -841,7 +838,7 @@ pub async fn prepare_gateway_core(
 
     // ── Code index initialization ──────────────────────────────────────
     let code_index = init_code_index::init_code_index(&data_dir, &config).await?;
-    startup_mem_probe.checkpoint("code_index.initialized");
+    startup_mem_probe.checkpoint("code_index.initialized")?;
 
     post_state::complete_startup(post_state::PostStateInputs {
         bind: bind.to_string(),

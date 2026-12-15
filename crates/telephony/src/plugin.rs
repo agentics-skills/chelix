@@ -8,7 +8,7 @@ use {
         message_log::MessageLog,
         plugin::{ChannelOutbound, ChannelPlugin, ChannelStreamOutbound},
     },
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     std::{collections::HashMap, sync::Arc},
     tokio::sync::RwLock,
     tracing::{info, warn},
@@ -148,12 +148,12 @@ impl ChannelPlugin for TelephonyPlugin {
                 let sid = cfg
                     .account_sid
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .unwrap_or_default();
                 let token = cfg
                     .auth_token
                     .clone()
-                    .unwrap_or_else(|| Secret::new(String::new()));
+                    .unwrap_or_else(|| SecretString::from(String::new()));
 
                 if sid.is_empty() {
                     return Err(chelix_channels::Error::invalid_input(
@@ -166,11 +166,11 @@ impl ChannelPlugin for TelephonyPlugin {
                 let api_key = cfg
                     .auth_token
                     .clone()
-                    .unwrap_or_else(|| Secret::new(String::new()));
+                    .unwrap_or_else(|| SecretString::from(String::new()));
                 let connection_id = cfg
                     .account_sid
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .unwrap_or_default();
 
                 if connection_id.is_empty() {
@@ -187,12 +187,12 @@ impl ChannelPlugin for TelephonyPlugin {
                 let auth_id = cfg
                     .account_sid
                     .as_ref()
-                    .map(|s| s.expose_secret().clone())
+                    .map(|s| s.expose_secret().to_owned())
                     .unwrap_or_default();
                 let auth_token = cfg
                     .auth_token
                     .clone()
-                    .unwrap_or_else(|| Secret::new(String::new()));
+                    .unwrap_or_else(|| SecretString::from(String::new()));
 
                 if auth_id.is_empty() {
                     return Err(chelix_channels::Error::invalid_input(

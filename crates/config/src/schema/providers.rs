@@ -1,6 +1,6 @@
 use {
     super::*,
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     std::collections::HashMap,
 };
@@ -107,7 +107,7 @@ pub struct ProviderEntry {
         serialize_with = "serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
 
     /// Override the base URL.
     pub base_url: Option<String>,

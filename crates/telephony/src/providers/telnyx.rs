@@ -10,7 +10,7 @@ use {
     bytes::Bytes,
     http::HeaderMap,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::{debug, warn},
 };
 
@@ -21,7 +21,7 @@ use crate::{
 
 /// Telnyx provider implementation.
 pub struct TelnyxProvider {
-    api_key: Secret<String>,
+    api_key: SecretString,
     connection_id: String,
     /// Ed25519 public key for webhook verification (optional).
     public_key: Option<String>,
@@ -30,7 +30,7 @@ pub struct TelnyxProvider {
 }
 
 impl TelnyxProvider {
-    pub fn new(api_key: Secret<String>, connection_id: String) -> Self {
+    pub fn new(api_key: SecretString, connection_id: String) -> Self {
         Self {
             api_key,
             connection_id,
@@ -480,7 +480,7 @@ mod tests {
 
     #[test]
     fn telnyx_debug_redacts_key() {
-        let provider = TelnyxProvider::new(Secret::new("KEY_LIVE_xxx".into()), "conn_123".into());
+        let provider = TelnyxProvider::new(SecretString::from("KEY_LIVE_xxx"), "conn_123".into());
         let debug_str = format!("{provider:?}");
         assert!(!debug_str.contains("KEY_LIVE_xxx"));
         assert!(debug_str.contains("[REDACTED]"));
@@ -488,7 +488,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_call_initiated() {
-        let provider = TelnyxProvider::new(Secret::new("key".into()), "conn".into());
+        let provider = TelnyxProvider::new(SecretString::from("key"), "conn".into());
         let body = serde_json::to_vec(&serde_json::json!({
             "data": {
                 "event_type": "call.initiated",
@@ -510,7 +510,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_call_hangup() {
-        let provider = TelnyxProvider::new(Secret::new("key".into()), "conn".into());
+        let provider = TelnyxProvider::new(SecretString::from("key"), "conn".into());
         let body = serde_json::to_vec(&serde_json::json!({
             "data": {
                 "event_type": "call.hangup",
@@ -539,7 +539,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_transcription() {
-        let provider = TelnyxProvider::new(Secret::new("key".into()), "conn".into());
+        let provider = TelnyxProvider::new(SecretString::from("key"), "conn".into());
         let body = serde_json::to_vec(&serde_json::json!({
             "data": {
                 "event_type": "call.transcription",
@@ -571,7 +571,7 @@ mod tests {
 
     #[test]
     fn parse_webhook_dtmf() {
-        let provider = TelnyxProvider::new(Secret::new("key".into()), "conn".into());
+        let provider = TelnyxProvider::new(SecretString::from("key"), "conn".into());
         let body = serde_json::to_vec(&serde_json::json!({
             "data": {
                 "event_type": "call.dtmf.received",
@@ -610,7 +610,7 @@ mod tests {
 
     #[test]
     fn verify_webhook_rejects_missing_headers_when_key_configured() {
-        let provider = TelnyxProvider::new(Secret::new("key".into()), "conn".into())
+        let provider = TelnyxProvider::new(SecretString::from("key"), "conn".into())
             .with_public_key("aabbccdd00112233445566778899aabb00112233445566778899aabbccddeeff");
         let result = provider.verify_webhook("https://example.com", &HeaderMap::new(), b"body");
         match result {
@@ -621,7 +621,7 @@ mod tests {
 
     #[test]
     fn verify_webhook_skips_when_no_key() {
-        let provider = TelnyxProvider::new(Secret::new("key".into()), "conn".into());
+        let provider = TelnyxProvider::new(SecretString::from("key"), "conn".into());
         // No public key configured — verification skipped
         let result = provider.verify_webhook("https://example.com", &HeaderMap::new(), b"body");
         assert!(result.is_ok());
@@ -632,7 +632,7 @@ mod tests {
         let base_url =
             serve_telnyx_response("404 Not Found", r#"{"errors":[{"detail":"not found"}]}"#).await;
         let provider =
-            TelnyxProvider::new(Secret::new("key".into()), "conn".into()).with_base_url(base_url);
+            TelnyxProvider::new(SecretString::from("key"), "conn".into()).with_base_url(base_url);
 
         let error = provider
             .get_call_status("call-123")
@@ -649,7 +649,7 @@ mod tests {
     async fn answer_call_accepts_success_response() {
         let base_url = serve_telnyx_response("200 OK", r#"{"data":{"result":"ok"}}"#).await;
         let provider =
-            TelnyxProvider::new(Secret::new("key".into()), "conn".into()).with_base_url(base_url);
+            TelnyxProvider::new(SecretString::from("key"), "conn".into()).with_base_url(base_url);
 
         provider
             .answer_call("call-123")
@@ -661,7 +661,7 @@ mod tests {
     async fn start_transcription_accepts_success_response() {
         let base_url = serve_telnyx_response("200 OK", r#"{"data":{"result":"ok"}}"#).await;
         let provider =
-            TelnyxProvider::new(Secret::new("key".into()), "conn".into()).with_base_url(base_url);
+            TelnyxProvider::new(SecretString::from("key"), "conn".into()).with_base_url(base_url);
 
         provider
             .start_transcription("call-123")

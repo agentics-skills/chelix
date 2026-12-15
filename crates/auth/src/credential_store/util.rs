@@ -1,9 +1,7 @@
 use {
     argon2::{
         Argon2,
-        password_hash::{
-            PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng,
-        },
+        password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
     },
     sha2::{Digest, Sha256},
 };
@@ -16,10 +14,8 @@ pub fn is_loopback(ip: &str) -> bool {
 }
 
 pub(crate) fn hash_password(password: &str) -> crate::Result<String> {
-    let salt = SaltString::generate(&mut OsRng);
-    let argon2 = Argon2::default();
-    let hash = argon2
-        .hash_password(password.as_bytes(), &salt)
+    let hash = Argon2::default()
+        .hash_password(password.as_bytes())
         .map_err(|e| crate::Error::Crypto(format!("failed to hash password: {e}")))?;
     Ok(hash.to_string())
 }
@@ -44,18 +40,17 @@ pub(crate) fn generate_token() -> String {
 pub(crate) fn sha256_hex(input: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(input.as_bytes());
-    format!("{:x}", hasher.finalize())
+    hex::encode(hasher.finalize())
 }
 
-pub(crate) fn hmac_sha256_hex(input: &str, salt: &str) -> String {
-    use hmac::{Hmac, Mac};
+pub(crate) fn hmac_sha256_hex(input: &str, salt: &str) -> crate::Result<String> {
+    use hmac::{Hmac, KeyInit, Mac};
 
     type HmacSha256 = Hmac<Sha256>;
-    let Ok(mut mac) = HmacSha256::new_from_slice(salt.as_bytes()) else {
-        return sha256_hex(input);
-    };
+    let mut mac = HmacSha256::new_from_slice(salt.as_bytes())
+        .map_err(|e| crate::Error::Crypto(format!("failed to initialize HMAC-SHA256: {e}")))?;
     mac.update(input.as_bytes());
-    format!("{:x}", mac.finalize().into_bytes())
+    Ok(hex::encode(mac.finalize().into_bytes()))
 }
 
 pub(crate) fn safe_equal(a: &str, b: &str) -> bool {

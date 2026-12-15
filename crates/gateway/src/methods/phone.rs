@@ -315,7 +315,7 @@ mod tests {
             apply_phone_provider_settings, detect_phone_providers, phone_channel_account,
         },
         chelix_config::schema::ChelixConfig,
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     #[test]
@@ -337,7 +337,7 @@ mod tests {
         let mut config = ChelixConfig::default();
         config.phone.enabled = true;
         config.phone.provider = "twilio".to_string();
-        config.phone.twilio.account_sid = Some(Secret::new("AC_test_sid".to_string()));
+        config.phone.twilio.account_sid = Some(SecretString::from("AC_test_sid"));
         let result = detect_phone_providers(&config)
             .unwrap_or_else(|error| panic!("phone providers should be detected: {error}"));
         let providers = result["providers"]
@@ -353,7 +353,7 @@ mod tests {
         let mut config = ChelixConfig::default();
         config.phone.enabled = true;
         config.phone.provider = "telnyx".to_string();
-        config.phone.telnyx.api_key = Some(Secret::new("KEY_test".to_string()));
+        config.phone.telnyx.api_key = Some(SecretString::from("KEY_test"));
         let result = detect_phone_providers(&config)
             .unwrap_or_else(|error| panic!("phone providers should be detected: {error}"));
         let providers = result["providers"]
@@ -404,8 +404,8 @@ mod tests {
         config.phone.provider = "twilio".to_string();
         config.phone.inbound_policy = "allowlist".to_string();
         config.phone.allowlist = vec!["+15557654321".to_string()];
-        config.phone.twilio.account_sid = Some(Secret::new("AC_test_sid".to_string()));
-        config.phone.twilio.auth_token = Some(Secret::new("test_token".to_string()));
+        config.phone.twilio.account_sid = Some(SecretString::from("AC_test_sid"));
+        config.phone.twilio.auth_token = Some(SecretString::from("test_token"));
         config.phone.twilio.from_number = Some("+15551234567".to_string());
         config.phone.twilio.webhook_url = Some("https://phone.example.com".to_string());
 
@@ -464,8 +464,8 @@ mod tests {
                 cfg.phone.enabled = true;
                 cfg.phone.provider = "twilio".to_string();
                 cfg.phone.twilio.from_number = Some("+15550000001".to_string());
-                cfg.phone.twilio.account_sid = Some(Secret::new("AC_old".to_string()));
-                cfg.phone.twilio.auth_token = Some(Secret::new("old_token".to_string()));
+                cfg.phone.twilio.account_sid = Some(SecretString::from("AC_old"));
+                cfg.phone.twilio.auth_token = Some(SecretString::from("old_token"));
                 Ok(())
             })
             .await
@@ -487,8 +487,8 @@ mod tests {
         config_service
             .update(|cfg| {
                 cfg.phone.twilio.from_number = Some("+15550000002".to_string());
-                cfg.phone.twilio.account_sid = Some(Secret::new("AC_new".to_string()));
-                cfg.phone.twilio.auth_token = Some(Secret::new("new_token".to_string()));
+                cfg.phone.twilio.account_sid = Some(SecretString::from("AC_new"));
+                cfg.phone.twilio.auth_token = Some(SecretString::from("new_token"));
                 Ok(())
             })
             .await

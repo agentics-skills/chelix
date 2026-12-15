@@ -43,7 +43,7 @@ Before configuring Chelix, create a Telegram bot:
 
 ```admonish warning
 The bot token is a secret — treat it like a password. Never commit it to
-version control. Chelix stores it with `secrecy::Secret` and redacts it from
+version control. Chelix stores it with `secrecy::SecretString` and redacts it from
 logs, but your `chelix.toml` file is plain text on disk. Consider using
 [Vault](vault.md) for encryption at rest.
 ```

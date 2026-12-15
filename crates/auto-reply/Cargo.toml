@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-auto-reply"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-auto-reply"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 chelix-common  = { workspace = true }

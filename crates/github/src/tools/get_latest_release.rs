@@ -161,7 +161,7 @@ mod tests {
     use {
         super::*,
         chelix_agents::tool_registry::{ToolResultPersistence, Truncation},
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     async fn tool(
@@ -171,8 +171,7 @@ mod tests {
         GithubGetLatestReleaseTool,
         chelix_agents::test_support::ConfigFixture,
     ) {
-        let fixture =
-            crate::test_support::fixture(token.map(|value| Secret::new(value.to_string()))).await;
+        let fixture = crate::test_support::fixture(token.map(SecretString::from)).await;
         let tool = GithubGetLatestReleaseTool::new(Arc::new(GitHubClient::for_test(
             base_url,
             fixture.service.clone(),

@@ -201,7 +201,7 @@ impl ExecuteCommandTool {
             })?
             .into_iter()
             .map(|variable| {
-                let value = variable.value.expose_secret().clone();
+                let value = variable.value.expose_secret().to_owned();
                 Ok(ToolsServiceEnvVar {
                     key: variable.key,
                     value,
@@ -524,7 +524,7 @@ mod tests {
             command::{EnvVarProvider, InjectedEnvVar},
             sandbox::ToolsServiceEndpoint,
         },
-        secrecy::Secret,
+        secrecy::SecretString,
     };
 
     use super::*;
@@ -1017,12 +1017,12 @@ mod tests {
                 variables: vec![
                     InjectedEnvVar {
                         key: "SECRET_TOKEN".into(),
-                        value: Secret::new("secret-value".into()),
+                        value: SecretString::from("secret-value"),
                         secret: true,
                     },
                     InjectedEnvVar {
                         key: "PUBLIC_VALUE".into(),
-                        value: Secret::new("public-value".into()),
+                        value: SecretString::from("public-value"),
                         secret: false,
                     },
                 ],

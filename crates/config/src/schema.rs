@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Deserializer, Serialize},
 };
 
@@ -273,7 +273,7 @@ pub struct ChelixConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub upstream_proxy: Option<Secret<String>>,
+    pub upstream_proxy: Option<SecretString>,
     /// Named values used to resolve `${VAR}` placeholders.
     #[serde(default)]
     pub env: HashMap<String, String>,
@@ -352,7 +352,7 @@ impl ChelixConfig {
 }
 
 fn serialize_option_secret<S: serde::Serializer>(
-    secret: &Option<Secret<String>>,
+    secret: &Option<SecretString>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     match secret {
@@ -361,54 +361,54 @@ fn serialize_option_secret<S: serde::Serializer>(
     }
 }
 
-fn deserialize_option_secret<'de, D>(deserializer: D) -> Result<Option<Secret<String>>, D::Error>
+fn deserialize_option_secret<'de, D>(deserializer: D) -> Result<Option<SecretString>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let opt: Option<String> = Option::deserialize(deserializer)?;
-    Ok(opt.map(Secret::new))
+    Ok(opt.map(SecretString::from))
 }
 
 fn serialize_secret_vec<S: serde::Serializer>(
-    secrets: &[Secret<String>],
+    secrets: &[SecretString],
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     let plain: Vec<&str> = secrets
         .iter()
-        .map(|secret| secret.expose_secret().as_str())
+        .map(|secret| secret.expose_secret())
         .collect();
     plain.serialize(serializer)
 }
 
-fn deserialize_secret_vec<'de, D>(deserializer: D) -> Result<Vec<Secret<String>>, D::Error>
+fn deserialize_secret_vec<'de, D>(deserializer: D) -> Result<Vec<SecretString>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let plain: Vec<String> = Vec::deserialize(deserializer)?;
-    Ok(plain.into_iter().map(Secret::new).collect())
+    Ok(plain.into_iter().map(SecretString::from).collect())
 }
 
 fn serialize_secret_string_map<S: serde::Serializer>(
-    values: &HashMap<String, Secret<String>>,
+    values: &HashMap<String, SecretString>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     let plain: HashMap<&str, &str> = values
         .iter()
-        .map(|(key, value)| (key.as_str(), value.expose_secret().as_str()))
+        .map(|(key, value)| (key.as_str(), value.expose_secret()))
         .collect();
     plain.serialize(serializer)
 }
 
 fn deserialize_secret_string_map<'de, D>(
     deserializer: D,
-) -> Result<HashMap<String, Secret<String>>, D::Error>
+) -> Result<HashMap<String, SecretString>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let plain: HashMap<String, String> = HashMap::deserialize(deserializer)?;
     Ok(plain
         .into_iter()
-        .map(|(key, value)| (key, Secret::new(value)))
+        .map(|(key, value)| (key, SecretString::from(value)))
         .collect())
 }
 

@@ -13,13 +13,13 @@
 
 use {
     chelix_voice::tts::{AudioFormat, ElevenLabsTts, SynthesizeRequest, TtsProvider},
-    secrecy::Secret,
+    secrecy::SecretString,
 };
 
-fn api_key() -> Secret<String> {
+fn api_key() -> SecretString {
     let key = std::env::var("ELEVENLABS_API_KEY")
         .expect("ELEVENLABS_API_KEY must be set for integration tests");
-    Secret::new(key)
+    SecretString::from(key)
 }
 
 fn make_provider() -> ElevenLabsTts {

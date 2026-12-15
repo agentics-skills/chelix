@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tokio::sync::RwLock,
     tracing::{debug, info, warn},
     url::Url,
@@ -50,7 +50,7 @@ pub enum McpAuthState {
 pub trait McpAuthProvider: Send + Sync {
     /// Return a valid access token, refreshing if necessary.
     /// Returns `None` if no token is available and auth hasn't been initiated.
-    async fn access_token(&self) -> Result<Option<Secret<String>>>;
+    async fn access_token(&self) -> Result<Option<SecretString>>;
 
     /// Handle a 401 Unauthorized response by performing the OAuth flow.
     /// Returns `true` if authentication succeeded and the request should be retried.
@@ -81,7 +81,7 @@ pub trait McpAuthProvider: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct McpOAuthOverride {
     pub client_id: String,
-    pub client_secret: Option<Secret<String>>,
+    pub client_secret: Option<SecretString>,
     pub auth_url: String,
     pub token_url: String,
     pub scopes: Vec<String>,
@@ -90,7 +90,7 @@ pub struct McpOAuthOverride {
 /// OAuth 2.1 provider for a single MCP server.
 pub struct McpOAuthProvider {
     server_name: String,
-    server_url: Secret<String>,
+    server_url: SecretString,
     server_url_display: String,
     http_client: reqwest::Client,
     token_store: TokenStore,
@@ -115,7 +115,7 @@ impl McpOAuthProvider {
     pub fn new(server_name: &str, server_url: &str) -> Result<Self> {
         Ok(Self {
             server_name: server_name.to_string(),
-            server_url: Secret::new(server_url.to_string()),
+            server_url: SecretString::from(server_url),
             server_url_display: sanitize_url_for_display(server_url),
             http_client: chelix_common::http_client::build_default_http_client(),
             token_store: TokenStore::new()
@@ -139,7 +139,7 @@ impl McpOAuthProvider {
     ) -> Self {
         Self {
             server_name: server_name.to_string(),
-            server_url: Secret::new(server_url.to_string()),
+            server_url: SecretString::from(server_url),
             server_url_display: sanitize_url_for_display(server_url),
             http_client: chelix_common::http_client::build_default_http_client(),
             token_store,
@@ -382,7 +382,7 @@ impl McpOAuthProvider {
         redirect_uri: &str,
     ) -> Result<(
         String,
-        Option<Secret<String>>,
+        Option<SecretString>,
         String,
         String,
         Vec<String>,
@@ -518,7 +518,7 @@ impl McpOAuthProvider {
             // Persist registration
             let stored = StoredRegistration {
                 client_id: reg.client_id.clone(),
-                client_secret: reg.client_secret.map(Secret::new),
+                client_secret: reg.client_secret.map(SecretString::from),
                 authorization_endpoint: as_meta.authorization_endpoint.clone(),
                 token_endpoint: as_meta.token_endpoint.clone(),
                 resource: resource.clone(),
@@ -551,7 +551,7 @@ impl McpOAuthProvider {
 
 #[async_trait]
 impl McpAuthProvider for McpOAuthProvider {
-    async fn access_token(&self) -> Result<Option<Secret<String>>> {
+    async fn access_token(&self) -> Result<Option<SecretString>> {
         // Check cache first
         {
             let cached = self.cached_token.read().await;
@@ -651,7 +651,7 @@ pub struct NoAuthProvider;
 
 #[async_trait]
 impl McpAuthProvider for NoAuthProvider {
-    async fn access_token(&self) -> Result<Option<Secret<String>>> {
+    async fn access_token(&self) -> Result<Option<SecretString>> {
         Ok(None)
     }
 
@@ -771,7 +771,7 @@ mod tests {
 
         // Expired token
         let expired = OAuthTokens {
-            access_token: Secret::new("test".to_string()),
+            access_token: SecretString::from("test"),
             refresh_token: None,
             id_token: None,
             account_id: None,
@@ -781,7 +781,7 @@ mod tests {
 
         // Near-expiry token (within 60s buffer)
         let near_expiry = OAuthTokens {
-            access_token: Secret::new("test".to_string()),
+            access_token: SecretString::from("test"),
             refresh_token: None,
             id_token: None,
             account_id: None,
@@ -791,7 +791,7 @@ mod tests {
 
         // Valid token (far from expiry)
         let valid = OAuthTokens {
-            access_token: Secret::new("test".to_string()),
+            access_token: SecretString::from("test"),
             refresh_token: None,
             id_token: None,
             account_id: None,
@@ -801,7 +801,7 @@ mod tests {
 
         // No expiry info
         let no_expiry = OAuthTokens {
-            access_token: Secret::new("test".to_string()),
+            access_token: SecretString::from("test"),
             refresh_token: None,
             id_token: None,
             account_id: None,
@@ -826,7 +826,7 @@ mod tests {
 
         // Pre-populate tokens
         let tokens = OAuthTokens {
-            access_token: Secret::new("cached-token".to_string()),
+            access_token: SecretString::from("cached-token"),
             refresh_token: None,
             id_token: None,
             account_id: None,
@@ -873,7 +873,7 @@ mod tests {
 
         // Save an expired token with no refresh_token
         let tokens = OAuthTokens {
-            access_token: Secret::new("expired-token".to_string()),
+            access_token: SecretString::from("expired-token"),
             refresh_token: None,
             id_token: None,
             account_id: None,

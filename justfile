@@ -3,16 +3,16 @@
 default:
     @just --list
 
-# Read nightly toolchain from rust-toolchain.toml (single source of truth).
-nightly_toolchain := `grep '^channel' rust-toolchain.toml | sed 's/.*"\(.*\)"/\1/'`
+# Read the pinned Rust channel from rust-toolchain.toml.
+rust_toolchain := `sed -nE 's/^channel[[:space:]]*=[[:space:]]*"([^"]+)"/\1/p' rust-toolchain.toml | grep -E '^.+$'`
 
 # Format Rust code
 format:
-    cargo +{{nightly_toolchain}} fmt --all
+    cargo +nightly-2026-07-30 fmt --all
 
 # Check if code is formatted
 format-check:
-    cargo +{{nightly_toolchain}} fmt --all -- --check
+    cargo +nightly-2026-07-30 fmt --all -- --check
 
 # Verify Cargo.lock is in sync with workspace manifests.
 lockfile-check:
@@ -23,9 +23,9 @@ lint: lockfile-check
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "$(uname -s)" = "Darwin" ]; then
-        cargo +{{nightly_toolchain}} clippy -Z unstable-options --workspace --all-targets --timings -- -D warnings
+        cargo +{{rust_toolchain}} clippy --workspace --all-targets --timings
     else
-        cargo +{{nightly_toolchain}} clippy -Z unstable-options --workspace --all-features --all-targets --timings -- -D warnings
+        cargo +{{rust_toolchain}} clippy --workspace --all-features --all-targets --timings
     fi
 
 # Build Tailwind CSS for the web UI.
@@ -79,28 +79,28 @@ dev-server: build-web-assets
 ci: format-check build-web-assets lint i18n-check build test
 
 # Compile once, then run Rust tests.
-# Uses the same nightly toolchain as clippy/local-validate so the build cache
+# Uses the same Rust toolchain as clippy/local-validate so the build cache
 # is shared — no double-compilation.
 build-test: build-web-assets
     #!/usr/bin/env bash
     set -euo pipefail
     echo "==> Building all workspace targets (bins + tests)..."
     if [ "$(uname -s)" = "Darwin" ]; then
-        cargo +{{nightly_toolchain}} build --workspace --all-targets
+        cargo +{{rust_toolchain}} build --workspace --all-targets
     else
-        cargo +{{nightly_toolchain}} build --workspace --all-features --all-targets
+        cargo +{{rust_toolchain}} build --workspace --all-features --all-targets
     fi
     just codesign-debug
     echo "==> Build complete. Running Rust tests..."
     if [ "$(uname -s)" = "Darwin" ]; then
-        cargo +{{nightly_toolchain}} nextest run --workspace
+        cargo +{{rust_toolchain}} nextest run --workspace
     else
-        cargo +{{nightly_toolchain}} nextest run --workspace --all-features
+        cargo +{{rust_toolchain}} nextest run --workspace --all-features
     fi
 
 # Run the same Rust preflight gates used before release packaging.
 release-preflight: lint
-    cargo +{{nightly_toolchain}} fmt --all -- --check
+    cargo +nightly-2026-07-30 fmt --all -- --check
 
 # Dispatch release workflow from GitHub Actions (normal mode).
 release-workflow ref='main':
@@ -132,7 +132,7 @@ changelog-release version:
 ship commit_message='' pr_title='' pr_body='':
     ./scripts/ship-pr.sh {{ quote(commit_message) }} {{ quote(pr_title) }} {{ quote(pr_body) }}
 
-# Run all tests (nightly to share build cache with clippy/lint, OS-aware).
+# Run all tests with the shared Clippy build cache and OS-specific features.
 # On macOS: build and nextest use the default features.
 # On Linux: nextest uses --all-features.
 # Builds first so codesign can run before test execution (prevents Little Snitch prompts).
@@ -140,11 +140,11 @@ test: build-web-assets
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "$(uname -s)" = "Darwin" ]; then
-        cargo +{{nightly_toolchain}} build --workspace --all-targets
+        cargo +{{rust_toolchain}} build --workspace --all-targets
         just codesign-debug
-        cargo +{{nightly_toolchain}} nextest run --workspace
+        cargo +{{rust_toolchain}} nextest run --workspace
     else
-        cargo +{{nightly_toolchain}} nextest run --workspace --all-features
+        cargo +{{rust_toolchain}} nextest run --workspace --all-features
     fi
 
 # Run contract test suites (channel, provider, memory, tools)

@@ -8,7 +8,7 @@ use {
     anyhow::{Context, Result, anyhow},
     async_trait::async_trait,
     reqwest::Client,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::Serialize,
 };
 
@@ -37,7 +37,7 @@ const VOICES: &[(&str, &str)] = &[
 #[derive(Clone)]
 pub struct OpenAiTts {
     client: Client,
-    api_key: Option<Secret<String>>,
+    api_key: Option<SecretString>,
     base_url: String,
     default_voice: String,
     default_model: String,
@@ -69,7 +69,7 @@ impl OpenAiTts {
 
     /// Create a new OpenAI TTS provider.
     #[must_use]
-    pub fn new(api_key: Option<Secret<String>>) -> Self {
+    pub fn new(api_key: Option<SecretString>) -> Self {
         Self {
             client: Client::new(),
             api_key,
@@ -82,7 +82,7 @@ impl OpenAiTts {
     /// Create with custom default voice, model, and optional base URL.
     #[must_use]
     pub fn with_defaults(
-        api_key: Option<Secret<String>>,
+        api_key: Option<SecretString>,
         base_url: Option<String>,
         voice: Option<String>,
         model: Option<String>,
@@ -216,7 +216,7 @@ mod tests {
         assert!(!provider.is_configured());
         assert!(!provider.supports_ssml());
 
-        let configured = OpenAiTts::new(Some(Secret::new("test-key".into())));
+        let configured = OpenAiTts::new(Some(SecretString::from("test-key")));
         assert!(configured.is_configured());
     }
 
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn test_debug_redacts_api_key() {
-        let provider = OpenAiTts::new(Some(Secret::new("super-secret-key".into())));
+        let provider = OpenAiTts::new(Some(SecretString::from("super-secret-key")));
         let debug_output = format!("{:?}", provider);
         assert!(debug_output.contains("[REDACTED]"));
         assert!(!debug_output.contains("super-secret-key"));
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn test_with_defaults() {
         let provider = OpenAiTts::with_defaults(
-            Some(Secret::new("key".into())),
+            Some(SecretString::from("key")),
             None,
             Some("nova".into()),
             Some("tts-1-hd".into()),

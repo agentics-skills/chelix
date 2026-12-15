@@ -1,9 +1,10 @@
 [package]
-description          = "GitHub API tool set for Chelix"
-edition.workspace    = true
-name                 = "chelix-github"
-repository.workspace = true
-version.workspace    = true
+description            = "GitHub API tool set for Chelix"
+edition.workspace      = true
+name                   = "chelix-github"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { optional = true, workspace = true }

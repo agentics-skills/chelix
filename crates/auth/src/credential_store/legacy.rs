@@ -1,5 +1,5 @@
 use {
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     serde::{Deserialize, Serialize},
 };
 
@@ -16,8 +16,8 @@ pub struct AuthResult {
 #[derive(Clone)]
 pub struct ResolvedAuth {
     pub mode: AuthMode,
-    pub token: Option<Secret<String>>,
-    pub password: Option<Secret<String>>,
+    pub token: Option<SecretString>,
+    pub password: Option<SecretString>,
 }
 
 impl std::fmt::Debug for ResolvedAuth {
@@ -101,7 +101,7 @@ pub fn resolve_auth(token: Option<String>, password: Option<String>) -> Resolved
     };
     ResolvedAuth {
         mode,
-        token: token.map(Secret::new),
-        password: password.map(Secret::new),
+        token: token.map(SecretString::from),
+        password: password.map(SecretString::from),
     }
 }

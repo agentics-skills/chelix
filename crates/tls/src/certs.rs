@@ -1,14 +1,22 @@
 use std::{
     collections::BTreeSet,
-    io::BufReader,
     net::IpAddr,
     path::{Path, PathBuf},
     time::SystemTime,
 };
 
 use {
-    rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, KeyPair, KeyUsagePurpose, SanType},
-    rustls::ServerConfig,
+    rcgen::{
+        BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, KeyUsagePurpose,
+        PKCS_ECDSA_P256_SHA256, SanType,
+    },
+    rustls::{
+        ServerConfig,
+        pki_types::{
+            CertificateDer, PrivateKeyDer,
+            pem::{Error as PemError, PemObject},
+        },
+    },
     time::OffsetDateTime,
     tracing::info,
 };
@@ -229,13 +237,12 @@ fn needs_san_update(path: &Path, san_metadata_path: &Path, required_sans: &[Serv
     let Ok(pem_bytes) = std::fs::read(path) else {
         return true;
     };
-    let certs: Vec<_> = rustls_pemfile::certs(&mut BufReader::new(pem_bytes.as_slice()))
-        .filter_map(|r| r.ok())
-        .collect();
-    if certs.is_empty() {
+    let Some(cert) =
+        CertificateDer::pem_reader_iter(pem_bytes.as_slice()).find_map(std::result::Result::ok)
+    else {
         return true;
-    }
-    let der = certs[0].as_ref();
+    };
+    let der = cert.as_ref();
     required_sans.iter().any(|entry| match entry {
         // Wildcard entries are not required for compatibility checks.
         ServerSan::Dns(name) if !name.starts_with("*.") => !der_contains_ascii(der, name),
@@ -279,7 +286,7 @@ fn generate_all(required_sans: &[ServerSan]) -> Result<(String, String, String, 
     let now = OffsetDateTime::now_utc();
 
     // --- CA ---
-    let ca_key = KeyPair::generate()?;
+    let ca_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?;
     let mut ca_params = CertificateParams::new(Vec::<String>::new())?;
     ca_params
         .distinguished_name
@@ -295,7 +302,7 @@ fn generate_all(required_sans: &[ServerSan]) -> Result<(String, String, String, 
     let ca_cert = ca_params.self_signed(&ca_key)?;
 
     // --- Server cert signed by CA ---
-    let server_key = KeyPair::generate()?;
+    let server_key = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?;
     let mut server_params = CertificateParams::new(vec![LOCALHOST_DOMAIN.to_string()])?;
     server_params
         .distinguished_name
@@ -311,7 +318,8 @@ fn generate_all(required_sans: &[ServerSan]) -> Result<(String, String, String, 
     // 1-year validity from today.
     server_params.not_before = now;
     server_params.not_after = now + time::Duration::days(365);
-    let server_cert = server_params.signed_by(&server_key, &ca_cert, &ca_key)?;
+    let issuer = Issuer::from_params(&ca_params, &ca_key);
+    let server_cert = server_params.signed_by(&server_key, &issuer)?;
 
     Ok((
         ca_cert.pem(),
@@ -321,18 +329,41 @@ fn generate_all(required_sans: &[ServerSan]) -> Result<(String, String, String, 
     ))
 }
 
+fn pem_error_message(error: PemError) -> String {
+    match error {
+        PemError::Io(error) => error.to_string(),
+        PemError::MissingSectionEnd { end_marker } => {
+            format!(
+                "section end {:?} missing",
+                String::from_utf8_lossy(&end_marker)
+            )
+        },
+        PemError::IllegalSectionStart { line } => {
+            format!(
+                "illegal section start: {:?}",
+                String::from_utf8_lossy(&line)
+            )
+        },
+        PemError::Base64Decode(message) => message,
+        other => format!("{other:?}"),
+    }
+}
+
 /// Load cert + key PEM files into a `rustls::ServerConfig`.
 pub(crate) fn load_rustls_config(cert_path: &Path, key_path: &Path) -> Result<ServerConfig> {
-    // Ensure a crypto provider is installed (ring via feature flag).
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let cert_file = std::fs::File::open(cert_path).context("open server cert")?;
     let key_file = std::fs::File::open(key_path).context("open server key")?;
 
-    let certs: Vec<_> = rustls_pemfile::certs(&mut BufReader::new(cert_file))
+    let certs = CertificateDer::pem_reader_iter(cert_file)
         .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(pem_error_message)
         .context("parse certs")?;
 
-    let key = rustls_pemfile::private_key(&mut BufReader::new(key_file))
+    let key = PrivateKeyDer::pem_reader_iter(key_file)
+        .next()
+        .transpose()
+        .map_err(pem_error_message)
         .context("parse private key")?
         .context("no private key found")?;
 
@@ -350,6 +381,21 @@ pub(crate) fn load_rustls_config(cert_path: &Path, key_path: &Path) -> Result<Se
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_load_rustls_config_reports_missing_certificate_end() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cert = tmp.path().join("cert.pem");
+        let key = tmp.path().join("key.pem");
+        std::fs::write(&cert, "-----BEGIN CERTIFICATE-----\n").unwrap();
+        std::fs::write(&key, "").unwrap();
+
+        let error = load_rustls_config(&cert, &key).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            r#"parse certs: section end "CERTIFICATE" missing"#
+        );
+    }
 
     #[test]
     fn test_generate_all_produces_valid_pems() {

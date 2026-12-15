@@ -15,7 +15,7 @@ use std::{
 
 use {
     async_trait::async_trait,
-    secrecy::{ExposeSecret, Secret},
+    secrecy::{ExposeSecret, SecretString},
     tracing::debug,
 };
 
@@ -39,7 +39,7 @@ struct CacheEntry {
 /// Firecrawl scrape tool — scrape a URL via the Firecrawl API and return
 /// clean markdown from JS-heavy or bot-protected pages.
 pub struct FirecrawlScrapeTool {
-    api_key: Secret<String>,
+    api_key: SecretString,
     base_url: String,
     only_main_content: bool,
     timeout: Duration,
@@ -323,7 +323,7 @@ pub async fn firecrawl_scrape(
 }
 
 /// Resolve the Firecrawl API key from config.
-pub fn resolve_api_key(config: &FirecrawlConfig) -> Option<Secret<String>> {
+pub fn resolve_api_key(config: &FirecrawlConfig) -> Option<SecretString> {
     config.api_key.as_ref().and_then(|key| {
         let value = key.expose_secret();
         (!value.trim().is_empty()).then(|| key.clone())
@@ -364,7 +364,7 @@ mod tests {
     fn test_config(enabled: bool, api_key: Option<&str>) -> FirecrawlConfig {
         FirecrawlConfig {
             enabled,
-            api_key: api_key.map(|k| Secret::new(k.to_string())),
+            api_key: api_key.map(SecretString::from),
             base_url: DEFAULT_BASE_URL.into(),
             only_main_content: true,
             timeout_seconds: 10,

@@ -96,7 +96,7 @@ struct SandboxGonInfo {
 }
 
 /// Memory snapshot included in gon data and tick broadcasts.
-#[derive(Default, serde::Serialize)]
+#[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct MemSnapshot {
     process: u64,
@@ -105,32 +105,27 @@ pub(crate) struct MemSnapshot {
 }
 
 /// Collect a point-in-time memory snapshot (process RSS + system memory).
-pub(crate) fn collect_mem_snapshot() -> MemSnapshot {
-    let mut sys = sysinfo::System::new();
+pub(crate) fn collect_mem_snapshot() -> Result<MemSnapshot, sysinfo::Error> {
+    let mut sys = sysinfo::System::new()?;
     sys.refresh_memory();
-    let pid = sysinfo::get_current_pid().ok();
-    if let Some(pid) = pid {
-        sys.refresh_processes_specifics(
-            sysinfo::ProcessesToUpdate::Some(&[pid]),
-            false,
-            sysinfo::ProcessRefreshKind::nothing().with_memory(),
-        );
-    }
-    let process = pid
-        .and_then(|p| sys.process(p))
-        .map(|p| p.memory())
-        .unwrap_or(0);
+    let pid = sysinfo::get_current_pid()?;
+    sys.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::Some(&[pid]),
+        false,
+        sysinfo::ProcessRefreshKind::nothing().with_memory(),
+    );
+    let process = sys.process(pid).map(|p| p.memory()).unwrap_or(0);
     let total = sys.total_memory();
     // available_memory() returns 0 on macOS; fall back to total − used.
     let available = match sys.available_memory() {
         0 => total.saturating_sub(sys.used_memory()),
         v => v,
     };
-    MemSnapshot {
+    Ok(MemSnapshot {
         process,
         available,
         total,
-    }
+    })
 }
 
 // ── Git branch ───────────────────────────────────────────────────────────────
@@ -528,7 +523,14 @@ pub(crate) async fn build_gon_data(gw: &GatewayState) -> crate::Result<GonData> 
             .flatten(),
         mem: tokio::task::spawn_blocking(collect_mem_snapshot)
             .await
-            .unwrap_or_default(),
+            .map_err(|error| {
+                tracing::error!(%error, "memory snapshot task failed");
+                crate::Error::message("memory snapshot task failed")
+            })?
+            .map_err(|error| {
+                tracing::error!(%error, "failed to collect memory snapshot");
+                crate::Error::message("failed to collect memory snapshot")
+            })?,
         deploy_platform: gw.deploy_platform.clone(),
         channels_offered,
         channel_descriptors,

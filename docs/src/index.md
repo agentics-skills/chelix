@@ -148,7 +148,7 @@ Chelix applies defense in depth:
 - **Authentication** — Password or passkey (WebAuthn) required for non-localhost
   access
 - **SSRF Protection** — Blocks requests to internal networks
-- **Secret Handling** — `secrecy::Secret` zeroes memory on drop
+- **Secret Handling** — `secrecy::SecretString` zeroes memory on drop
 - **Sandboxed Execution** — Enabled sessions use Docker or Apple Container;
   per-session policy can select host execution
 - **Origin Validation** — Prevents Cross-Site WebSocket Hijacking

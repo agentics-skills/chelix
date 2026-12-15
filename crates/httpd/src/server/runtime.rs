@@ -157,27 +157,25 @@ pub(super) async fn finalize_prepared_gateway(
     // by start_gateway (the CLI entry point) after prepare_gateway returns.
     // prepare_gateway only spawns background tasks and returns PreparedGateway.
 
+    let pid = sysinfo::get_current_pid().map_err(std::io::Error::other)?;
+    let mut sys = sysinfo::System::new().map_err(std::io::Error::other)?;
+    #[cfg(feature = "metrics")]
+    let mut metrics_sys = sysinfo::System::new().map_err(std::io::Error::other)?;
+
     // Spawn tick timer.
     let tick_state = Arc::clone(&state);
     tokio::spawn(async move {
         let mut interval =
             tokio::time::interval(std::time::Duration::from_millis(TICK_INTERVAL_MS));
-        let mut sys = sysinfo::System::new();
-        let pid = sysinfo::get_current_pid().ok();
         loop {
             interval.tick().await;
             sys.refresh_memory();
-            if let Some(pid) = pid {
-                sys.refresh_processes_specifics(
-                    sysinfo::ProcessesToUpdate::Some(&[pid]),
-                    false,
-                    sysinfo::ProcessRefreshKind::nothing().with_memory(),
-                );
-            }
-            let process_mem = pid
-                .and_then(|p| sys.process(p))
-                .map(|p| p.memory())
-                .unwrap_or(0);
+            sys.refresh_processes_specifics(
+                sysinfo::ProcessesToUpdate::Some(&[pid]),
+                false,
+                sysinfo::ProcessRefreshKind::nothing().with_memory(),
+            );
+            let process_mem = sys.process(pid).map(|p| p.memory()).unwrap_or(0);
             let total = sys.total_memory();
             let available = match sys.available_memory() {
                 0 => total.saturating_sub(sys.used_memory()),
@@ -384,8 +382,6 @@ pub(super) async fn finalize_prepared_gateway(
 
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
             let mut cleanup_counter = 0u32;
-            let mut sys = sysinfo::System::new();
-            let pid = sysinfo::get_current_pid().ok();
             loop {
                 interval.tick().await;
                 if let Some(ref handle) = metrics_state.metrics_handle {
@@ -403,18 +399,14 @@ pub(super) async fn finalize_prepared_gateway(
                     let prometheus_text = handle.render();
                     let snapshot =
                         chelix_metrics::MetricsSnapshot::from_prometheus_text(&prometheus_text);
-                    sys.refresh_memory();
-                    if let Some(pid) = pid {
-                        sys.refresh_processes_specifics(
-                            sysinfo::ProcessesToUpdate::Some(&[pid]),
-                            false,
-                            sysinfo::ProcessRefreshKind::nothing().with_memory(),
-                        );
-                    }
-                    let process_memory_bytes = pid
-                        .and_then(|p| sys.process(p))
-                        .map(|p| p.memory())
-                        .unwrap_or(0);
+                    metrics_sys.refresh_memory();
+                    metrics_sys.refresh_processes_specifics(
+                        sysinfo::ProcessesToUpdate::Some(&[pid]),
+                        false,
+                        sysinfo::ProcessRefreshKind::nothing().with_memory(),
+                    );
+                    let process_memory_bytes =
+                        metrics_sys.process(pid).map(|p| p.memory()).unwrap_or(0);
                     // Convert per-provider metrics to history format.
                     let by_provider = snapshot
                         .categories

@@ -54,8 +54,8 @@ Explicitly commands exactly from the list:
 
 ```bash
 cargo +nightly-2026-07-30 fmt --all                                                 # Format Rust
-cargo +nightly-2026-07-30 clippy --release --workspace --all-targets --all-features # Lint
-cargo +nightly-2026-07-30 test --workspace                                          # The only allowed way to run tests
+cargo +1.100.1 clippy --release --workspace --all-targets --all-features            # Lint
+cargo +1.100.1 test --workspace                                                     # The only allowed way to run tests
 taplo fmt                                   # Format TOML files
 npx biome check --write crates/web/ui/src/  # Lint/format
 npx tsc --noEmit
@@ -268,7 +268,7 @@ in `default_sandbox_packages()`. CLI: `chelix sandbox {list,build,remove,clean}`
 
 - **WebSocket Origin validation**: `server.rs` rejects cross-origin WS upgrades (403). Loopback variants equivalent.
 - **SSRF protection**: `chelix-common` blocks loopback/private/link-local/CGNAT IPs. Preserve this on changes.
-- **Secrets**: Use `secrecy::Secret<String>` for all passwords/keys/tokens. `expose_secret()` only at consumption point. Manual `Debug` impl with `[REDACTED]`. Scope `RwLock` read guards in blocks to avoid deadlocks. See `crates/oauth/src/types.rs` for serde helpers.
+- **Secrets**: Use `secrecy::SecretString` for all passwords/keys/tokens. `expose_secret()` only at consumption point. Manual `Debug` impl with `[REDACTED]`. Scope `RwLock` read guards in blocks to avoid deadlocks. See `crates/oauth/src/types.rs` for serde helpers.
 - **Never commit** passwords, credentials, `.env` files with real values or PII, any mentions of local environment specifics, disclosures of infrastructure details, addresses and hosts, and entities not for public use.
 - If secrets accidentally committed: `git reset HEAD~1`, remove, re-commit. If pushed, rotate immediately.
 

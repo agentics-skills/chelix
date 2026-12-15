@@ -6,7 +6,7 @@
 use std::{collections::HashMap, fmt::Write as _, path::PathBuf};
 
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
     sha2::{Digest, Sha256},
     tracing::{debug, info, warn},
@@ -23,7 +23,7 @@ pub struct StoredRegistration {
         serialize_with = "crate::types::serialize_option_secret",
         skip_serializing_if = "Option::is_none"
     )]
-    pub client_secret: Option<Secret<String>>,
+    pub client_secret: Option<SecretString>,
     pub authorization_endpoint: String,
     pub token_endpoint: String,
     pub resource: String,
@@ -189,7 +189,7 @@ mod tests {
     fn sample_registration() -> StoredRegistration {
         StoredRegistration {
             client_id: "test-client".to_string(),
-            client_secret: Some(Secret::new("test-secret".to_string())),
+            client_secret: Some(SecretString::from("test-secret")),
             authorization_endpoint: "https://auth.example.com/authorize".to_string(),
             token_endpoint: "https://auth.example.com/token".to_string(),
             resource: "https://mcp.example.com".to_string(),
@@ -212,10 +212,7 @@ mod tests {
 
         assert_eq!(loaded.client_id, "test-client");
         assert_eq!(
-            loaded
-                .client_secret
-                .as_ref()
-                .map(|s| s.expose_secret().as_str()),
+            loaded.client_secret.as_ref().map(|s| s.expose_secret()),
             Some("test-secret")
         );
         assert_eq!(

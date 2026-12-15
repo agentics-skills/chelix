@@ -1,7 +1,8 @@
 [package]
-edition.workspace = true
-name              = "chelix-config-service"
-version.workspace = true
+edition.workspace      = true
+name                   = "chelix-config-service"
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 arc-swap       = { workspace = true }

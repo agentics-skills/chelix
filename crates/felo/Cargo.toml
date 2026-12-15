@@ -1,8 +1,9 @@
 [package]
-edition.workspace    = true
-name                 = "chelix-felo"
-repository.workspace = true
-version.workspace    = true
+edition.workspace      = true
+name                   = "chelix-felo"
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
 
 [dependencies]
 anyhow                = { optional = true, workspace = true }

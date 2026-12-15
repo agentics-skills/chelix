@@ -1,8 +1,9 @@
 [package]
-description       = "Codebase indexing for chelix — git-tracked file discovery, filtering, chunking, and project-scoped search"
-edition.workspace = true
-name              = "chelix-code-index"
-version.workspace = true
+description            = "Codebase indexing for chelix — git-tracked file discovery, filtering, chunking, and project-scoped search"
+edition.workspace      = true
+name                   = "chelix-code-index"
+rust-version.workspace = true
+version.workspace      = true
 
 [features]
 builtin      = ["dep:chelix-agents", "dep:chelix-memory", "dep:sqlx", "dep:tokio"]
@@ -20,6 +21,7 @@ chelix-memory         = { optional = true, workspace = true }
 chelix-splitter       = { workspace = true }
 chelix-tools          = { workspace = true }
 gix                   = { workspace = true }
+hex                   = { workspace = true }
 metrics               = { optional = true, workspace = true }
 notify-debouncer-full = { optional = true, workspace = true }
 serde                 = { workspace = true }

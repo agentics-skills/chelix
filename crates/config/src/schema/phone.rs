@@ -1,5 +1,5 @@
 use {
-    secrecy::Secret,
+    secrecy::SecretString,
     serde::{Deserialize, Serialize},
 };
 
@@ -60,7 +60,7 @@ pub struct PhoneTwilioConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub account_sid: Option<Secret<String>>,
+    pub account_sid: Option<SecretString>,
     /// Twilio Auth Token.
     #[serde(
         default,
@@ -68,7 +68,7 @@ pub struct PhoneTwilioConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub auth_token: Option<Secret<String>>,
+    pub auth_token: Option<SecretString>,
     /// Phone number (E.164 format).
     pub from_number: Option<String>,
     /// Public webhook URL for Twilio callbacks.
@@ -86,7 +86,7 @@ pub struct PhoneTelnyxConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub api_key: Option<Secret<String>>,
+    pub api_key: Option<SecretString>,
     /// Telnyx Call Control connection ID.
     pub connection_id: Option<String>,
     /// Ed25519 public key for webhook signature verification.
@@ -110,7 +110,7 @@ pub struct PhonePlivoConfig {
         serialize_with = "crate::schema::serialize_option_secret",
         deserialize_with = "crate::schema::deserialize_option_secret"
     )]
-    pub auth_token: Option<Secret<String>>,
+    pub auth_token: Option<SecretString>,
     /// Phone number (E.164 format).
     pub from_number: Option<String>,
     /// Public webhook URL for Plivo callbacks.

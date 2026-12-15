@@ -740,7 +740,7 @@ pub trait SttProvider: Send + Sync {
 
 ## Security
 
-- API keys are stored using `secrecy::Secret<String>` to prevent accidental
+- API keys are stored using `secrecy::SecretString` to prevent accidental
   logging
 - Debug output redacts all secret values
 
