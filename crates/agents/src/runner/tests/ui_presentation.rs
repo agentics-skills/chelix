@@ -102,6 +102,7 @@ async fn lifecycle_presentation_preserves_each_stage_and_raw_result() {
             arguments: arguments.clone(),
             success: true,
             result: Some("done".into()),
+            image: None,
             error: None,
         },
         ToolLifecycleUpdate::Rejected {

@@ -1,5 +1,6 @@
 use {
     super::types::ToolCall,
+    crate::multimodal::ToolResultContent,
     chelix_common::{
         ProviderOutputItem, ProviderOutputPayload, ProviderSegmentId, ReasoningContent,
     },
@@ -31,7 +32,7 @@ pub enum ChatMessage {
     },
     Tool {
         tool_call_id: String,
-        content: String,
+        content: ToolResultContent,
     },
 }
 
@@ -160,7 +161,19 @@ impl ChatMessage {
     pub fn tool(tool_call_id: impl Into<String>, content: impl Into<String>) -> Self {
         Self::Tool {
             tool_call_id: tool_call_id.into(),
-            content: content.into(),
+            content: ToolResultContent::text(content),
+        }
+    }
+
+    /// The call ID and image of an image-bearing tool result.
+    #[must_use]
+    pub fn tool_image(&self) -> Option<(&str, &chelix_common::tool_lifecycle::ToolImage)> {
+        match self {
+            Self::Tool {
+                tool_call_id,
+                content: ToolResultContent::Image { image },
+            } => Some((tool_call_id, image)),
+            _ => None,
         }
     }
 

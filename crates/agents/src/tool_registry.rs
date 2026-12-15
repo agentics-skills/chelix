@@ -98,6 +98,13 @@ pub trait AgentTool: Send + Sync {
     ) -> Result<serde_json::Value> {
         Ok(raw_result.clone())
     }
+    /// Extract the image for the model from the hook-approved result, retaining its text metadata.
+    async fn take_result_image(
+        &self,
+        _result: &mut serde_json::Value,
+    ) -> Result<Option<chelix_common::tool_lifecycle::ToolImage>> {
+        Ok(None)
+    }
     async fn execute(&self, params: serde_json::Value) -> Result<serde_json::Value>;
     /// Execute with trusted runner context separated from public tool arguments.
     ///

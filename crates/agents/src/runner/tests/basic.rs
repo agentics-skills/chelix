@@ -1627,7 +1627,11 @@ impl LlmProvider for CommandSimulatingProvider {
                 let tool_content = messages
                     .iter()
                     .find_map(|m| {
-                        if let ChatMessage::Tool { content, .. } = m {
+                        if let ChatMessage::Tool {
+                            content: crate::multimodal::ToolResultContent::Text(content),
+                            ..
+                        } = m
+                        {
                             Some(content.as_str())
                         } else {
                             None
@@ -1874,7 +1878,11 @@ impl LlmProvider for HookModifiedCommandProvider {
                 let tool_content = messages
                     .iter()
                     .find_map(|m| {
-                        if let ChatMessage::Tool { content, .. } = m {
+                        if let ChatMessage::Tool {
+                            content: crate::multimodal::ToolResultContent::Text(content),
+                            ..
+                        } = m
+                        {
                             Some(content.as_str())
                         } else {
                             None
@@ -2384,7 +2392,7 @@ async fn malformed_tool_arguments_are_rejected_and_reported_to_the_model() {
         .find_map(|message| match message {
             ChatMessage::Tool {
                 tool_call_id,
-                content,
+                content: crate::multimodal::ToolResultContent::Text(content),
             } if tool_call_id == "call_args" => Some(content.clone()),
             _ => None,
         })

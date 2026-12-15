@@ -116,6 +116,10 @@ impl LlmProvider for RegistryModelProvider {
         self.metadata.supports_input(ModelModality::Image)
     }
 
+    fn supports_tool_images(&self) -> bool {
+        self.inner.supports_tool_images()
+    }
+
     fn stream(
         &self,
         messages: Vec<ChatMessage>,

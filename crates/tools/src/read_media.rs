@@ -3,9 +3,14 @@
 use std::sync::Arc;
 
 use {
+    anyhow::{Context, ensure},
     async_trait::async_trait,
+    base64::{Engine as _, engine::general_purpose::STANDARD as BASE64},
     chelix_agents::tool_registry::{AgentTool, ToolResultPersistence, Truncation},
+    chelix_common::tool_lifecycle::ToolImage,
     chelix_protocol::{ReadMediaRequest, ReadMediaResponse},
+    image::ImageFormat,
+    serde::Deserialize,
     serde_json::{Value, json},
 };
 
@@ -32,7 +37,7 @@ impl AgentTool for ReadMediaTool {
     }
 
     fn description(&self) -> &str {
-        "Read media from the filesystem. Supports PDF documents and image files. PDF responses return extracted text with page metadata; image responses return an optimized base64 payload with media type and dimensions. Use the optional nested `pdf.pages` field only when reading a PDF page slice such as '3' or '10-20'. Omit `pdf` for images. Maximum 20 PDF pages per request."
+        "Read media from the filesystem. Supports PDF documents and image files. PDF responses return extracted text with page metadata; images are optimized and shown to the model through the Responses API. Use the optional nested `pdf.pages` field only when reading a PDF page slice such as '3' or '10-20'. Omit `pdf` for images. Maximum 20 PDF pages per request."
     }
 
     fn parameters_schema(&self) -> Value {
@@ -81,6 +86,49 @@ impl AgentTool for ReadMediaTool {
 
     fn result_persistence(&self, _params: &Value) -> ToolResultPersistence {
         ToolResultPersistence::Off
+    }
+
+    async fn take_result_image(&self, result: &mut Value) -> anyhow::Result<Option<ToolImage>> {
+        if result.get("kind").is_none() && result.get("base64").is_none() {
+            return Ok(None);
+        }
+        let ReadMediaResponse::Image {
+            media_type,
+            bytes,
+            base64,
+            ..
+        } = ReadMediaResponse::deserialize(&*result).context("invalid read_media result")?
+        else {
+            return Ok(None);
+        };
+        let image = tokio::task::spawn_blocking(move || -> anyhow::Result<ToolImage> {
+            let data = BASE64
+                .decode(&base64)
+                .context("invalid read_media image base64")?;
+            ensure!(data.len() == bytes, "read_media image byte count mismatch");
+            let format = image::guess_format(&data).context("invalid read_media image format")?;
+            ensure!(
+                matches!(
+                    format,
+                    ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP
+                ) && format.to_mime_type() == media_type,
+                "unsupported or mismatched read_media image MIME type"
+            );
+            let decoded = image::load_from_memory_with_format(&data, format)
+                .context("invalid read_media image data")?;
+            Ok(ToolImage {
+                media_type,
+                width: decoded.width(),
+                height: decoded.height(),
+                base64,
+            })
+        })
+        .await??;
+        result
+            .as_object_mut()
+            .context("invalid read_media image object")?
+            .remove("base64");
+        Ok(Some(image))
     }
 
     async fn execute(&self, params: Value) -> anyhow::Result<Value> {
@@ -201,7 +249,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn execute_routes_session_and_returns_structured_json() {
+    async fn execute_routes_session_and_returns_structured_json() -> anyhow::Result<()> {
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(1, 1).write_to(&mut png, ImageFormat::Png)?;
+        let encoded = BASE64.encode(png.get_ref());
         let mut server = mockito::Server::new_async().await;
         let call = server
             .mock("POST", chelix_protocol::TOOLS_SERVICE_READ_MEDIA_PATH)
@@ -221,8 +272,8 @@ mod tests {
                     "finalWidth": 1,
                     "finalHeight": 1,
                     "wasResized": false,
-                    "bytes": 68,
-                    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB"
+                    "bytes": png.get_ref().len(),
+                    "base64": encoded
                 })
                 .to_string(),
             )
@@ -231,7 +282,7 @@ mod tests {
             .await;
         let tool = ReadMediaTool::new(client(server.url(), "media-token"));
 
-        let result = tool
+        let mut result = tool
             .execute(json!({
                 "filePath": "/workspace/image.png",
                 "_session_key": "session:test"
@@ -241,7 +292,31 @@ mod tests {
 
         assert_eq!(result["kind"], "image");
         assert_eq!(result["mediaType"], "image/png");
+        let image = tool
+            .take_result_image(&mut result)
+            .await?
+            .context("expected image")?;
+        assert_eq!(image, ToolImage {
+            media_type: "image/png".into(),
+            width: 1,
+            height: 1,
+            base64: encoded,
+        });
+        assert!(result.get("base64").is_none());
+        assert_eq!(result["bytes"], png.get_ref().len());
         call.assert_async().await;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_corrupted_image_data() {
+        let tool = ReadMediaTool::new(client("http://127.0.0.1:1".into(), "unused"));
+        let mut result = json!({
+            "kind": "image", "filePath": "/workspace/image.png", "mediaType": "image/png",
+            "originalWidth": 1, "originalHeight": 1, "finalWidth": 1, "finalHeight": 1,
+            "wasResized": false, "bytes": 8, "base64": "iVBORw0KGgo="
+        });
+        assert!(tool.take_result_image(&mut result).await.is_err());
     }
 
     #[tokio::test]
@@ -274,7 +349,7 @@ mod tests {
             .await;
         let tool = ReadMediaTool::new(client(server.url(), "media-token"));
 
-        let result = tool
+        let mut result = tool
             .execute(json!({
                 "filePath": "/workspace/manual.pdf",
                 "pdf": { "pages": "2-4" },
@@ -283,6 +358,10 @@ mod tests {
             .await
             .unwrap_or_else(|error| panic!("execute failed: {error}"));
 
+        assert!(matches!(
+            tool.take_result_image(&mut result).await,
+            Ok(None)
+        ));
         assert_eq!(result["kind"], "pdf");
         assert_eq!(result["startPage"], 2);
         assert_eq!(result["endPage"], 4);

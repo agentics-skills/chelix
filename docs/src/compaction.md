@@ -218,7 +218,9 @@ budget**:
 - `maxInputTokens`
 - `maxOutputTokens`
 - `compactionRatio` (`85`)
-- `promptTokens`
+- `promptTokens`: for a tool image, the local estimate adds the token cost of
+  the tool message envelope with its original call ID to
+  `ceil(width / 32) × ceil(height / 32)` using the optimized image dimensions.
 - `toolSchemaTokens`
 - `availableInputTokens`
 - `compactionBudget`

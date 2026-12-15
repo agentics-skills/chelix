@@ -217,8 +217,10 @@ files through the managed service. PDF-specific options live under an optional
 inclusive page range like `10-20`. Omit `pdf` entirely for images.
 
 Images are optimized through `chelix_media::image_ops::optimize_for_llm()` and
-returned with MIME type, dimensions, resize metadata, byte size, and a base64
-payload. PDFs are decoded through `pdf-extract` and return extracted text plus
+sent to the model as `input_image` in the Responses API function output. This
+requires a model with image input and tool calling, native tools, and the
+Responses API over SSE. The tool result reports the MIME type, dimensions,
+resize metadata, and byte size. PDFs are decoded through `pdf-extract` and return extracted text plus
 page metadata (`totalPages`, `pagesReturned`, `startPage`, `endPage`,
 `truncated`). Media decode failures are explicit tool errors.
 

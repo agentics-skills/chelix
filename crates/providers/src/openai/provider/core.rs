@@ -12,7 +12,7 @@ use {
 
 use chelix_agents::model::{ChatMessage, CompletionOptions, LlmProvider, StreamEvent, ToolChoice};
 
-use super::super::{OpenAiProvider, OpenAiReasoningMetadata};
+use super::super::OpenAiProvider;
 
 impl OpenAiProvider {
     pub fn new_with_name(
@@ -30,7 +30,7 @@ impl OpenAiProvider {
             stream_transport: ProviderStreamTransport::Sse,
             wire_api: WireApi::ChatCompletions,
             tool_mode: chelix_config::ToolMode::default(),
-            reasoning_metadata: None,
+            model_metadata: None,
             reasoning_request: None,
         }
     }
@@ -53,28 +53,24 @@ impl OpenAiProvider {
         self
     }
 
-    /// Apply the fully resolved per-model reasoning metadata.
+    /// Apply the fully resolved model metadata.
     #[must_use]
-    pub fn with_reasoning_metadata(mut self, metadata: &ModelMetadata) -> Self {
-        self.reasoning_metadata = Some(OpenAiReasoningMetadata {
-            supported_efforts: metadata.reasoning_supported_efforts.clone(),
-            summary: metadata.reasoning_summary,
-            include: metadata.reasoning_include.clone(),
-        });
+    pub fn with_model_metadata(mut self, metadata: &ModelMetadata) -> Self {
+        self.model_metadata = Some(metadata.clone());
         self.reasoning_request = None;
         self
     }
 
     fn with_selected_reasoning_effort(mut self, effort: ReasoningEffort) -> Option<Self> {
-        let metadata = self.reasoning_metadata.as_ref()?;
-        if !metadata.supported_efforts.contains(&effort) {
+        let metadata = self.model_metadata.as_ref()?;
+        if !metadata.reasoning_supported_efforts.contains(&effort) {
             return None;
         }
         self.reasoning_request = Some(ReasoningRequestState::new(
             effort,
-            metadata.supported_efforts.clone(),
-            metadata.summary,
-            metadata.include.clone(),
+            metadata.reasoning_supported_efforts.clone(),
+            metadata.reasoning_summary,
+            metadata.reasoning_include.clone(),
         ));
         Some(self)
     }
@@ -93,7 +89,7 @@ impl OpenAiProvider {
             stream_transport: self.stream_transport,
             wire_api: self.wire_api,
             tool_mode: self.tool_mode,
-            reasoning_metadata: self.reasoning_metadata.clone(),
+            model_metadata: self.model_metadata.clone(),
             reasoning_request: self.reasoning_request.clone(),
         }
     }
@@ -246,6 +242,26 @@ impl LlmProvider for OpenAiProvider {
         matches!(self.tool_mode, chelix_config::ToolMode::Native)
     }
 
+    fn supports_vision(&self) -> bool {
+        self.model_metadata
+            .as_ref()
+            .is_some_and(|metadata| metadata.supports_input(chelix_common::ModelModality::Image))
+    }
+
+    fn supports_tool_images(&self) -> bool {
+        self.supports_vision()
+            && self.supports_tools()
+            && self
+                .model_metadata
+                .as_ref()
+                .is_some_and(|metadata| metadata.tool_calling)
+            && matches!(self.wire_api, WireApi::Responses)
+            && matches!(
+                self.stream_transport,
+                ProviderStreamTransport::Sse | ProviderStreamTransport::Auto
+            )
+    }
+
     fn tool_mode(&self) -> chelix_config::ToolMode {
         self.tool_mode
     }
@@ -273,6 +289,18 @@ impl LlmProvider for OpenAiProvider {
         tools: Vec<serde_json::Value>,
         options: CompletionOptions,
     ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
+        if !self.supports_tool_images()
+            && messages
+                .iter()
+                .any(|message| message.tool_image().is_some())
+        {
+            let error = format!(
+                "model `{}` on {:?} does not support tool result images",
+                self.model, self.wire_api
+            );
+            tracing::warn!(%error, "incompatible tool image input");
+            return Box::pin(tokio_stream::once(StreamEvent::Error(error)));
+        }
         match (self.wire_api, self.stream_transport) {
             (WireApi::Responses, ProviderStreamTransport::Sse)
             | (WireApi::Responses, ProviderStreamTransport::Auto) => {
@@ -398,7 +426,7 @@ pub(super) mod tests {
         selected_effort: ReasoningEffort,
     ) -> OpenAiProvider {
         provider
-            .with_reasoning_metadata(&ModelMetadata {
+            .with_model_metadata(&ModelMetadata {
                 context_length: 128_000,
                 max_input_tokens: 96_000,
                 max_output_tokens: 32_000,
@@ -412,6 +440,50 @@ pub(super) mod tests {
             })
             .with_selected_reasoning_effort(selected_effort)
             .expect("configured effort should be accepted")
+    }
+
+    pub(crate) fn configure_image_model(provider: OpenAiProvider) -> OpenAiProvider {
+        let mut provider = configure_reasoning(provider, vec!["off".into()], "off".into());
+        provider
+            .model_metadata
+            .as_mut()
+            .unwrap()
+            .input_modalities
+            .push(ModelModality::Image);
+        provider
+    }
+
+    #[tokio::test]
+    async fn incompatible_tool_image_input_returns_a_stream_error() {
+        use {
+            chelix_agents::multimodal::ToolResultContent, chelix_common::tool_lifecycle::ToolImage,
+            futures::StreamExt,
+        };
+
+        let image = ChatMessage::Tool {
+            tool_call_id: "call_1".into(),
+            content: ToolResultContent::Image {
+                image: ToolImage {
+                    media_type: "image/png".into(),
+                    width: 1,
+                    height: 1,
+                    base64: "AQID".into(),
+                },
+            },
+        };
+        let text_model = configure_reasoning(
+            test_provider().with_wire_api(WireApi::Responses),
+            vec!["off".into()],
+            "off".into(),
+        );
+        let chat_model =
+            configure_image_model(test_provider().with_wire_api(WireApi::ChatCompletions));
+        for provider in [text_model, chat_model] {
+            let event = provider.stream(vec![image.clone()]).next().await;
+            assert!(
+                matches!(event, Some(StreamEvent::Error(error)) if error.contains("does not support tool result images"))
+            );
+        }
     }
 
     #[test]

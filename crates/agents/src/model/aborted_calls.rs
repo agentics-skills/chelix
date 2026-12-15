@@ -103,7 +103,7 @@ mod tests {
 
         let ChatMessage::Tool {
             tool_call_id,
-            content,
+            content: crate::multimodal::ToolResultContent::Text(content),
         } = &messages[2]
         else {
             panic!("expected an aborted result directly after its call");

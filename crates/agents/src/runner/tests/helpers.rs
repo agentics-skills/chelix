@@ -705,7 +705,11 @@ impl LlmProvider for TextToolCallingProvider {
                 let tool_content = messages
                     .iter()
                     .find_map(|m| {
-                        if let ChatMessage::Tool { content, .. } = m {
+                        if let ChatMessage::Tool {
+                            content: crate::multimodal::ToolResultContent::Text(content),
+                            ..
+                        } = m
+                        {
                             Some(content.as_str())
                         } else {
                             None
@@ -1137,7 +1141,11 @@ impl LlmProvider for VisionEnabledProvider {
                 let tool_content = messages
                     .iter()
                     .find_map(|m| {
-                        if let ChatMessage::Tool { content, .. } = m {
+                        if let ChatMessage::Tool {
+                            content: crate::multimodal::ToolResultContent::Text(content),
+                            ..
+                        } = m
+                        {
                             Some(content.as_str())
                         } else {
                             None
@@ -1195,7 +1203,10 @@ pub(super) fn last_tool_text(messages: &[ChatMessage]) -> &str {
         .iter()
         .rev()
         .find_map(|message| match message {
-            ChatMessage::Tool { content, .. } => Some(content.as_str()),
+            ChatMessage::Tool {
+                content: crate::multimodal::ToolResultContent::Text(content),
+                ..
+            } => Some(content.as_str()),
             _ => None,
         })
         .unwrap_or("")
@@ -1203,7 +1214,10 @@ pub(super) fn last_tool_text(messages: &[ChatMessage]) -> &str {
 
 pub(super) fn has_tool_message_containing(messages: &[ChatMessage], needle: &str) -> bool {
     messages.iter().any(|message| match message {
-        ChatMessage::Tool { content, .. } => content.contains(needle),
+        ChatMessage::Tool {
+            content: crate::multimodal::ToolResultContent::Text(content),
+            ..
+        } => content.contains(needle),
         _ => false,
     })
 }

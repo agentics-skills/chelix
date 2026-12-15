@@ -4,7 +4,7 @@ use {
     chelix_common::{
         ContextBudgetMetadata,
         hooks::{ChannelBinding, HookAction, HookPayload, HookRegistry},
-        tool_lifecycle::{ToolLifecycleEvent, ToolLifecycleUpdate},
+        tool_lifecycle::{ToolImage, ToolLifecycleEvent, ToolLifecycleUpdate},
     },
     chelix_sessions::ToolResultStore,
     tokio::time::{Instant, MissedTickBehavior},
@@ -14,6 +14,7 @@ use {
 
 use crate::{
     model::{ToolCall, ToolCallArgumentSource, ToolChoice},
+    multimodal::ToolResultContent,
     tool_arg_validator::validate_tool_args,
     tool_context::ToolExecutionContext,
     tool_registry::{ToolRegistry, Truncation},
@@ -32,7 +33,7 @@ pub(crate) struct ToolExecutionOutcome {
     pub success: bool,
     pub error: Option<String>,
     pub rejected: bool,
-    pub result: String,
+    pub result: ToolResultContent,
 }
 
 pub(crate) struct ToolInvocationExecutor<'a> {
@@ -48,6 +49,7 @@ pub(crate) struct ToolInvocationExecutor<'a> {
     pub on_lifecycle: Option<&'a OnToolLifecycle>,
     pub on_permission: Option<&'a OnToolPermission>,
     pub context_budget: &'a ContextBudgetMetadata,
+    pub supports_tool_images: bool,
 }
 
 impl ToolInvocationExecutor<'_> {
@@ -177,12 +179,13 @@ impl ToolInvocationExecutor<'_> {
 
         if let Some(error) = validation_error {
             let raw_result = serde_json::json!({ "error": error.clone() });
-            let result = self
+            let (result, _) = self
                 .prepare_agent_result(
                     tool_call,
                     tool.as_ref(),
                     &execution_arguments,
                     &raw_result,
+                    false,
                     false,
                 )
                 .await?;
@@ -201,7 +204,7 @@ impl ToolInvocationExecutor<'_> {
                 success: false,
                 error: Some(error),
                 rejected: true,
-                result,
+                result: ToolResultContent::Text(result),
             });
         }
 
@@ -226,24 +229,41 @@ impl ToolInvocationExecutor<'_> {
             },
             None => execution.await?,
         };
-        let (success, wrapped_result, error, effective_public_arguments, effective_arguments) =
-            raw_execution;
+        let (
+            mut success,
+            wrapped_result,
+            mut error,
+            effective_public_arguments,
+            effective_arguments,
+        ) = raw_execution;
         let public_arguments = public_tool_arguments(&effective_public_arguments);
         let has_raw_result = wrapped_result.get("result").is_some();
         let raw_result = wrapped_result
             .get("result")
             .cloned()
             .unwrap_or_else(|| wrapped_result.clone());
-        let result = self
+        let (mut result, mut image) = self
             .prepare_agent_result(
                 tool_call,
                 tool.as_ref(),
                 &effective_arguments,
                 &raw_result,
                 has_raw_result,
+                success,
             )
             .await?;
-        let lifecycle_result = result.clone();
+        if image.is_some() && !self.supports_tool_images {
+            let reason = format!(
+                "{}: the selected model or API does not support tool result images",
+                tool_call.name
+            );
+            warn!(tool = %tool_call.name, error = %reason, "tool image rejected");
+            result = serde_json::to_string_pretty(&serde_json::json!({"error": reason}))
+                .map_err(anyhow::Error::from)?;
+            error = Some(reason);
+            success = false;
+            image = None;
+        }
 
         self.emit(
             tool_call,
@@ -251,7 +271,7 @@ impl ToolInvocationExecutor<'_> {
             ToolLifecycleUpdate::ResultReady {
                 arguments: public_arguments.clone(),
                 success,
-                result: Some(lifecycle_result.clone()),
+                result: Some(result.clone()),
                 error: error.clone(),
             },
             None,
@@ -280,7 +300,8 @@ impl ToolInvocationExecutor<'_> {
             ToolLifecycleUpdate::Completed {
                 arguments: public_arguments,
                 success,
-                result: Some(lifecycle_result),
+                result: Some(result.clone()),
+                image: image.clone(),
                 error: error.clone(),
             },
             has_raw_result.then_some(raw_result),
@@ -291,7 +312,10 @@ impl ToolInvocationExecutor<'_> {
             success,
             error,
             rejected: false,
-            result,
+            result: match image {
+                Some(image) => ToolResultContent::Image { image },
+                None => ToolResultContent::Text(result),
+            },
         })
     }
 
@@ -400,8 +424,15 @@ impl ToolInvocationExecutor<'_> {
         emit_result_ready: bool,
     ) -> Result<ToolExecutionOutcome, AgentRunError> {
         let raw_result = serde_json::json!({ "error": error.clone() });
-        let result = self
-            .prepare_agent_result(tool_call, tool, execution_arguments, &raw_result, false)
+        let (result, _) = self
+            .prepare_agent_result(
+                tool_call,
+                tool,
+                execution_arguments,
+                &raw_result,
+                false,
+                false,
+            )
             .await?;
         if emit_result_ready {
             self.emit(
@@ -424,6 +455,7 @@ impl ToolInvocationExecutor<'_> {
                 arguments: public_arguments,
                 success: false,
                 result: Some(result.clone()),
+                image: None,
                 error: Some(error.clone()),
             },
             None,
@@ -433,7 +465,7 @@ impl ToolInvocationExecutor<'_> {
             success: false,
             error: Some(error),
             rejected: false,
-            result,
+            result: ToolResultContent::Text(result),
         })
     }
 
@@ -655,7 +687,8 @@ impl ToolInvocationExecutor<'_> {
         arguments: &serde_json::Value,
         raw_result: &serde_json::Value,
         has_raw_result: bool,
-    ) -> Result<String, AgentRunError> {
+        success: bool,
+    ) -> Result<(String, Option<ToolImage>), AgentRunError> {
         let mut agent_result = if has_raw_result {
             match tool {
                 Some(tool) => tool.agent_result(arguments, raw_result).await?,
@@ -701,6 +734,18 @@ impl ToolInvocationExecutor<'_> {
             }
         }
 
+        let image = if success
+            && agent_result.get("error").is_none()
+            && agent_result
+                .get("success")
+                .and_then(serde_json::Value::as_bool)
+                != Some(false)
+            && let Some(tool) = tool
+        {
+            tool.take_result_image(&mut agent_result).await?
+        } else {
+            None
+        };
         let persistence = tool
             .map(|tool| tool.result_persistence(arguments))
             .unwrap_or_default();
@@ -728,6 +773,7 @@ impl ToolInvocationExecutor<'_> {
             preserve_prefix,
         )
         .await
+        .map(|text| (text, image))
         .map_err(Into::into)
     }
 
