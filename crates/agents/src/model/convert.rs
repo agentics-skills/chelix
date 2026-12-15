@@ -1,5 +1,5 @@
 use {
-    crate::multimodal::parse_data_uri,
+    crate::multimodal::{ToolResultContent, parse_data_uri},
     chelix_common::tool_lifecycle::{ToolLifecycleEvent, ToolLifecycleUpdate},
 };
 
@@ -23,6 +23,12 @@ pub enum ChatMessageConversionError {
     ProviderItem {
         message_index: usize,
         item_index: usize,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("message at index {message_index} has invalid tool image content: {source}")]
+    ToolImage {
+        message_index: usize,
         #[source]
         source: serde_json::Error,
     },
@@ -320,6 +326,47 @@ fn replayed_tool_calls(items: &[chelix_common::ProviderOutputItem]) -> Vec<ToolC
 include!("chat_reconstruction.rs");
 
 #[cfg(test)]
+mod tool_image_tests {
+    use {super::*, chelix_common::tool_lifecycle::ToolImage, serde_json::json};
+
+    #[test]
+    fn replays_completed_image_for_its_matching_call() -> Result<(), ChatMessageConversionError> {
+        let image = ToolImage {
+            media_type: "image/png".into(),
+            width: 96,
+            height: 64,
+            base64: "AQIDBA==".into(),
+        };
+        let assistant = json!({
+            "role": "assistant", "tool_calls": [{
+                "id": "call_image", "function": {"name": "read_media", "arguments": "{}"}
+            }]
+        });
+        let completed = json!({
+            "role": "tool_lifecycle", "stage": "completed", "toolCallId": "call_image",
+            "toolName": "read_media", "sequence": 3, "emittedAtMs": 5, "arguments": {},
+            "success": true, "result": "{}", "image": image, "error": null
+        });
+        let messages = values_to_chat_messages(&[assistant, completed.clone(), completed])?;
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[1].tool_image(), Some(("call_image", &image)));
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_malformed_tool_image_content() {
+        let message = json!({"role": "tool", "tool_call_id": "call_image", "content": {"toolImage": {"width": 1}}});
+        assert!(matches!(
+            provider_values_to_chat_messages(&[message]),
+            Err(ChatMessageConversionError::ToolImage {
+                message_index: 0,
+                ..
+            })
+        ));
+    }
+}
+
+#[cfg(test)]
 mod checkpoint_tests {
     use super::*;
 
@@ -582,7 +629,7 @@ mod provider_segment_replay_tests {
         assert_eq!(tool_calls[0].id, "call_1");
         let ChatMessage::Tool {
             tool_call_id,
-            content,
+            content: ToolResultContent::Text(content),
         } = &messages[2]
         else {
             panic!("expected an aborted result after the interrupted call");

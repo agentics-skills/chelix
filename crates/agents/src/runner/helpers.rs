@@ -609,6 +609,16 @@ pub(crate) fn apply_before_llm_call_modify_payload(
         ));
     }
 
+    let mut images: std::collections::HashMap<_, _> = messages
+        .iter()
+        .filter_map(ChatMessage::tool_image)
+        .collect();
+    for (call_id, image) in parsed.iter().filter_map(ChatMessage::tool_image) {
+        anyhow::ensure!(
+            images.remove(call_id) == Some(image),
+            "BeforeLLMCall returned an unmatched, modified or duplicate tool image for call {call_id}"
+        );
+    }
     *messages = parsed;
     tracing::debug!(
         messages_count = messages.len(),
@@ -797,6 +807,12 @@ pub(crate) fn estimate_prompt_text_tokens(text: &str) -> usize {
 
 #[must_use]
 pub(crate) fn estimate_message_tokens(message: &ChatMessage) -> usize {
+    if let Some((call_id, image)) = message.tool_image() {
+        // Estimate the optimized image locally by its grid of 32-pixel patches.
+        let patches = image.width.div_ceil(32) as usize * image.height.div_ceil(32) as usize;
+        let envelope = ChatMessage::tool(call_id, "").to_openai_value();
+        return estimate_prompt_text_tokens(&envelope.to_string()).saturating_add(patches);
+    }
     estimate_prompt_text_tokens(&message.to_openai_value().to_string())
 }
 
@@ -917,11 +933,71 @@ pub(crate) fn apply_loop_detector_intervention(
 mod tests {
     use {
         super::{
-            FinalTextSource, fallback_final_text_source, public_tool_arguments,
+            ChatMessage, FinalTextSource, apply_before_llm_call_modify_payload,
+            estimate_message_tokens, fallback_final_text_source, public_tool_arguments,
             streaming_tool_call_message_content,
         },
+        crate::multimodal::ToolResultContent,
+        chelix_common::tool_lifecycle::ToolImage,
         serde_json::json,
     };
+
+    fn image_message(base64: &str) -> ChatMessage {
+        ChatMessage::Tool {
+            tool_call_id: "call_image".into(),
+            content: ToolResultContent::Image {
+                image: ToolImage {
+                    media_type: "image/png".into(),
+                    width: 65,
+                    height: 33,
+                    base64: base64.into(),
+                },
+            },
+        }
+    }
+
+    #[test]
+    fn before_llm_call_preserves_an_approved_image() -> anyhow::Result<()> {
+        let original = image_message("AQID");
+        let mut messages = vec![original.clone()];
+        let payload = json!({"messages": [original.to_openai_value()]});
+        apply_before_llm_call_modify_payload(&mut messages, payload)?;
+        assert_eq!(messages[0].tool_image(), original.tool_image());
+        Ok(())
+    }
+
+    #[test]
+    fn before_llm_call_can_replace_a_tool_image_with_text() -> anyhow::Result<()> {
+        let mut messages = vec![image_message("AQID")];
+        let replacement = ChatMessage::tool("call_image", "redacted").to_openai_value();
+        apply_before_llm_call_modify_payload(&mut messages, json!([replacement]))?;
+        assert_eq!(messages[0].to_openai_value(), replacement);
+        Ok(())
+    }
+
+    #[test]
+    fn before_llm_call_rejects_modified_tool_images() {
+        let mut messages = vec![image_message("AQID")];
+        let payload = json!([image_message("BAUG").to_openai_value()]);
+        assert!(apply_before_llm_call_modify_payload(&mut messages, payload).is_err());
+    }
+
+    #[test]
+    fn before_llm_call_rejects_duplicate_tool_images() {
+        let mut messages = vec![image_message("AQID")];
+        let image = messages[0].to_openai_value();
+        assert!(
+            apply_before_llm_call_modify_payload(&mut messages, json!([image, image])).is_err()
+        );
+    }
+
+    #[test]
+    fn tool_image_estimate_uses_pixel_dimensions_and_call_envelope() {
+        let envelope = estimate_message_tokens(&ChatMessage::tool("call_image", ""));
+        for image in [image_message("AQID"), image_message(&"A".repeat(16_384))] {
+            assert_eq!(estimate_message_tokens(&image), envelope + 3 * 2);
+        }
+    }
 
     #[test]
     fn public_tool_arguments_strips_internal_context_keys() {

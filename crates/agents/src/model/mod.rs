@@ -109,7 +109,7 @@ mod tests {
     fn tool_message() {
         let msg = ChatMessage::tool("call_1", "result");
         assert!(
-            matches!(msg, ChatMessage::Tool { tool_call_id, content } if tool_call_id == "call_1" && content == "result")
+            matches!(msg, ChatMessage::Tool { tool_call_id, content: crate::multimodal::ToolResultContent::Text(content) } if tool_call_id == "call_1" && content == "result")
         );
     }
 
@@ -428,7 +428,7 @@ mod tests {
         match &msgs[1] {
             ChatMessage::Tool {
                 tool_call_id,
-                content,
+                content: crate::multimodal::ToolResultContent::Text(content),
             } => {
                 assert_eq!(tool_call_id, "call_1");
                 assert_eq!(content, "aborted");
@@ -489,7 +489,7 @@ mod tests {
         let msgs = values_to_chat_messages(&values).expect("valid message history");
         assert_eq!(msgs.len(), 2);
         assert!(
-            matches!(&msgs[1], ChatMessage::Tool { tool_call_id, content } if tool_call_id == "call_1" && content == "result data")
+            matches!(&msgs[1], ChatMessage::Tool { tool_call_id, content: crate::multimodal::ToolResultContent::Text(content) } if tool_call_id == "call_1" && content == "result data")
         );
     }
 
@@ -659,7 +659,7 @@ mod tests {
             &provider_msgs[1],
             ChatMessage::Tool {
                 tool_call_id,
-                content
+                content: crate::multimodal::ToolResultContent::Text(content)
             } if tool_call_id == "call_orphan" && content == "result data"
         ));
     }
@@ -701,7 +701,7 @@ mod tests {
         match &msgs[1] {
             ChatMessage::Tool {
                 tool_call_id,
-                content,
+                content: crate::multimodal::ToolResultContent::Text(content),
             } => {
                 assert_eq!(tool_call_id, "call_1");
                 assert!(content.contains("file.txt"));
@@ -774,7 +774,7 @@ mod tests {
         match &msgs[1] {
             ChatMessage::Tool {
                 tool_call_id,
-                content,
+                content: crate::multimodal::ToolResultContent::Text(content),
             } => {
                 assert_eq!(tool_call_id, "call_2");
                 assert_eq!(content, "Error: command not found");

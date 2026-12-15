@@ -903,6 +903,7 @@ mod tests {
                 arguments: serde_json::json!({"command": "ls -la"}),
                 success: true,
                 result: Some("file.txt".to_owned()),
+                image: None,
                 error: None,
             },
         };

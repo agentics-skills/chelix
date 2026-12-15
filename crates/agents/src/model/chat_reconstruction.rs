@@ -37,7 +37,7 @@ impl ChatReconstruction {
             },
             "user" => self.push_user(val),
             "assistant" => self.push_assistant(index, val)?,
-            "tool" => self.push_tool(val),
+            "tool" => self.push_tool(index, val)?,
             "tool_lifecycle" => self.push_tool_lifecycle(index, val)?,
             "notice" => {},
             "provider_update" => self.push_provider_update(index, val)?,
@@ -229,19 +229,34 @@ impl ChatReconstruction {
         Ok(())
     }
 
-    fn push_tool(&mut self, val: &serde_json::Value) {
+    fn push_tool(
+        &mut self,
+        index: usize,
+        val: &serde_json::Value,
+    ) -> Result<(), ChatMessageConversionError> {
         let tool_call_id = val["tool_call_id"].as_str().unwrap_or("").to_string();
         let has_matching_assistant = self.pending_tool_call_ids.remove(&tool_call_id);
         if self.filter_orphan_tool_results && !has_matching_assistant {
             tracing::debug!(tool_call_id, "skipping orphan tool message");
-            return;
+            return Ok(());
         }
-        let content = if let Some(text) = val["content"].as_str() {
-            text.to_string()
-        } else {
-            val["content"].to_string()
+        let content = match &val["content"] {
+            serde_json::Value::String(text) => ToolResultContent::text(text),
+            value if value.get("toolImage").is_some() => {
+                serde_json::from_value(value.clone()).map_err(|source| {
+                    ChatMessageConversionError::ToolImage {
+                        message_index: index,
+                        source,
+                    }
+                })?
+            },
+            value => ToolResultContent::Text(value.to_string()),
         };
-        self.messages.push(ChatMessage::tool(tool_call_id, content));
+        self.messages.push(ChatMessage::Tool {
+            tool_call_id,
+            content,
+        });
+        Ok(())
     }
 
     fn push_tool_lifecycle(
@@ -257,12 +272,20 @@ impl ChatReconstruction {
                 }
             })?;
         let content = match lifecycle.update {
-            ToolLifecycleUpdate::Completed { result, error, .. } => result.unwrap_or_else(|| {
-                error.map_or_else(String::new, |error| format!("Error: {error}"))
-            }),
-            ToolLifecycleUpdate::Rejected { result, .. } => result,
+            ToolLifecycleUpdate::Completed {
+                success: true,
+                image: Some(image),
+                error: None,
+                ..
+            } => ToolResultContent::Image { image },
+            ToolLifecycleUpdate::Completed { result, error, .. } => {
+                ToolResultContent::Text(result.unwrap_or_else(|| {
+                    error.map_or_else(String::new, |error| format!("Error: {error}"))
+                }))
+            },
+            ToolLifecycleUpdate::Rejected { result, .. } => ToolResultContent::Text(result),
             ToolLifecycleUpdate::Cancelled { reason, .. } => {
-                format!("Tool call cancelled: {reason}")
+                ToolResultContent::Text(format!("Tool call cancelled: {reason}"))
             },
             _ => return Ok(()),
         };
@@ -274,8 +297,10 @@ impl ChatReconstruction {
             );
             return Ok(());
         }
-        self.messages
-            .push(ChatMessage::tool(lifecycle.tool_call_id, content));
+        self.messages.push(ChatMessage::Tool {
+            tool_call_id: lifecycle.tool_call_id,
+            content,
+        });
         Ok(())
     }
 

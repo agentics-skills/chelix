@@ -143,7 +143,7 @@ impl ProviderRegistry {
                     base_url.clone(),
                     name.to_string(),
                 )
-                .with_reasoning_metadata(&model.metadata),
+                .with_model_metadata(&model.metadata),
                 &entry,
             ))
         })

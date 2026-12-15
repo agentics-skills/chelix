@@ -7,7 +7,10 @@ use std::collections::{HashMap, HashSet};
 
 use {
     anyhow::{Context, Result},
-    chelix_agents::model::{ChatMessage, StreamEvent, Usage, UserContent},
+    chelix_agents::{
+        model::{ChatMessage, StreamEvent, Usage, UserContent},
+        multimodal::{ToolResultContent, build_data_uri},
+    },
     chelix_common::{
         ItemPositionAllocator, ProviderItemId, ProviderItemPosition, ProviderItemUpdate,
         ProviderItemUpdatePayload, ProviderSegmentId, ProviderSegmentOutcome,
@@ -267,10 +270,18 @@ pub fn to_responses_input(messages: &[ChatMessage]) -> Vec<serde_json::Value> {
                 tool_call_id,
                 content,
             } => {
+                let output = match content {
+                    ToolResultContent::Text(text) => serde_json::Value::String(text.clone()),
+                    ToolResultContent::Image { image } => serde_json::json!([{
+                        "type": "input_image",
+                        "image_url": build_data_uri(&image.media_type, &image.base64),
+                        "detail": "high",
+                    }]),
+                };
                 vec![serde_json::json!({
                     "type": "function_call_output",
                     "call_id": tool_call_id,
-                    "output": content,
+                    "output": output,
                 })]
             },
         })

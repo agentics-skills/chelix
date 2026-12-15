@@ -1,12 +1,5 @@
 pub mod provider;
 
-#[derive(Debug, Clone)]
-struct OpenAiReasoningMetadata {
-    supported_efforts: Vec<chelix_common::ReasoningEffort>,
-    summary: Option<chelix_common::ReasoningSummary>,
-    include: Option<Vec<chelix_common::ReasoningInclude>>,
-}
-
 pub struct OpenAiProvider {
     api_key: secrecy::SecretString,
     model: String,
@@ -16,8 +9,8 @@ pub struct OpenAiProvider {
     stream_transport: chelix_config::schema::ProviderStreamTransport,
     wire_api: chelix_config::schema::WireApi,
     tool_mode: chelix_config::ToolMode,
-    /// Exact configured metadata used to build a selected request state.
-    reasoning_metadata: Option<OpenAiReasoningMetadata>,
+    /// Configured input modalities, tool support and reasoning settings.
+    model_metadata: Option<chelix_common::ModelMetadata>,
     /// Complete reasoning state after an effort has been selected.
     reasoning_request: Option<chelix_common::ReasoningRequestState>,
 }

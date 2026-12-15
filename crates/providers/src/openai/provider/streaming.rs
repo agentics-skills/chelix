@@ -27,6 +27,7 @@ impl OpenAiProvider {
         options: CompletionOptions,
     ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
         Box::pin(async_stream::stream! {
+            let tool_image_count = messages.iter().filter_map(ChatMessage::tool_image).count();
             let (instructions, input) = split_responses_instructions_and_input(messages);
             let mut body = serde_json::json!({
                 "model": self.model,
@@ -67,7 +68,11 @@ impl OpenAiProvider {
                 tools_count = tools.len(),
                 "openai stream_responses_sse request"
             );
-            trace!(body = %serde_json::to_string(&body).unwrap_or_default(), "openai responses stream request body");
+            if tool_image_count > 0 {
+                trace!(model = %self.model, tool_image_count, "openai responses stream request with tool images");
+            } else {
+                trace!(body = %body, "openai responses stream request body");
+            }
 
             let url = self.responses_sse_url();
             let resp = match self
@@ -376,13 +381,19 @@ mod tests {
         axum::{
             Json, Router, body::Body, http::header::CONTENT_TYPE, response::Response, routing::post,
         },
-        chelix_agents::model::{ChatMessage, LlmProvider, StreamEvent},
-        chelix_common::ProviderSegmentOutcome,
+        chelix_agents::{
+            model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
+            multimodal::ToolResultContent,
+        },
+        chelix_common::{ProviderSegmentOutcome, tool_lifecycle::ToolImage},
         futures::StreamExt,
         secrecy::SecretString,
     };
 
-    use super::{super::core::tests::configure_reasoning, OpenAiProvider};
+    use super::{
+        super::core::tests::{configure_image_model, configure_reasoning},
+        OpenAiProvider,
+    };
 
     async fn responses_sse_events(body: String) -> Vec<StreamEvent> {
         let app = Router::new().route(
@@ -423,7 +434,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn responses_sse_sends_stateless_flags() {
+    async fn responses_sse_sends_stateless_tool_image_request() {
         let (request_tx, mut request_rx) = tokio::sync::mpsc::unbounded_channel();
         let app = Router::new().route(
             "/v1/responses",
@@ -445,7 +456,7 @@ mod tests {
             axum::serve(listener, app).await.unwrap();
         });
 
-        let provider = configure_reasoning(
+        let provider = configure_image_model(
             OpenAiProvider::new_with_name(
                 SecretString::from("test-key"),
                 "gpt-5.4".to_string(),
@@ -453,19 +464,46 @@ mod tests {
                 "example".to_string(),
             )
             .with_wire_api(chelix_config::schema::WireApi::Responses),
-            vec!["off".into()],
-            "off".into(),
         );
-
+        let arguments = serde_json::json!({"filePath": "/workspace/image.png"});
+        let call = ToolCall {
+            id: "call_42".into(),
+            name: "read_media".into(),
+            arguments: arguments.clone(),
+            argument_diagnostic: None,
+        };
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        let result = ChatMessage::Tool {
+            tool_call_id: call.id.clone(),
+            content: ToolResultContent::Image {
+                image: ToolImage {
+                    media_type: "image/png".into(),
+                    width: 1,
+                    height: 1,
+                    base64: png.into(),
+                },
+            },
+        };
         let events: Vec<_> = provider
-            .stream(vec![ChatMessage::user("hello")])
+            .stream(vec![
+                ChatMessage::assistant_with_tools(None, vec![call]),
+                result,
+            ])
             .collect()
             .await;
-        let request = request_rx.recv().await.unwrap();
-
         assert!(matches!(events.as_slice(), [StreamEvent::Done(_)]));
+        let request = request_rx.recv().await.unwrap();
         assert_eq!(request["stream"], true);
         assert_eq!(request["store"], false);
+        assert_eq!(
+            request["input"],
+            serde_json::json!([
+                {"type": "function_call", "name": "read_media", "call_id": "call_42", "arguments": arguments.to_string()},
+                {"type": "function_call_output", "call_id": "call_42", "output": [{
+                    "type": "input_image", "image_url": format!("data:image/png;base64,{png}"), "detail": "high"
+                }]}
+            ])
+        );
     }
 
     #[tokio::test]

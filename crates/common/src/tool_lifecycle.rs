@@ -48,6 +48,27 @@ impl ToolLifecycleEvent {
     }
 }
 
+/// An image returned by a tool, with its encoded pixel dimensions.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ToolImage {
+    pub media_type: String,
+    pub width: u32,
+    pub height: u32,
+    pub base64: String,
+}
+
+impl std::fmt::Debug for ToolImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ToolImage")
+            .field("media_type", &self.media_type)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .field("encoded_len", &self.base64.len())
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "stage",
@@ -86,6 +107,8 @@ pub enum ToolLifecycleUpdate {
         arguments: Value,
         success: bool,
         result: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        image: Option<ToolImage>,
         error: Option<String>,
     },
     Rejected {
@@ -168,6 +191,20 @@ impl ActiveToolInvocation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tool_image_debug_reports_metadata() {
+        let image = ToolImage {
+            media_type: "image/png".into(),
+            width: 96,
+            height: 64,
+            base64: "AQIDBA==".into(),
+        };
+        let debug = format!("{image:?}");
+        assert!(debug.contains("image/png"));
+        assert!(debug.contains("encoded_len: 8"));
+        assert!(!debug.contains(&image.base64));
+    }
 
     fn context_budget() -> ContextBudgetMetadata {
         ContextBudgetMetadata {

@@ -1101,6 +1101,7 @@ pub async fn run_agent_loop_streaming_with_limits(
             on_lifecycle: on_tool_lifecycle,
             on_permission: on_tool_permission,
             context_budget: &context_budget,
+            supports_tool_images: provider.supports_tool_images(),
         };
         let mut tool_futures = Vec::with_capacity(tool_calls.len());
         for tool_call in &tool_calls {
@@ -1128,7 +1129,7 @@ pub async fn run_agent_loop_streaming_with_limits(
         for (tool_call, outcome) in tool_calls.iter().zip(results) {
             if outcome.success {
                 info!(tool = %tool_call.name, id = %tool_call.id, "tool execution succeeded");
-                trace!(tool = %tool_call.name, result = %outcome.result, "tool result");
+                trace!(tool = %tool_call.name, result = ?outcome.result, "tool result");
             } else if outcome.rejected {
                 warn!(
                     tool = %tool_call.name,
@@ -1159,11 +1160,16 @@ pub async fn run_agent_loop_streaming_with_limits(
             debug!(
                 tool = %tool_call.name,
                 id = %tool_call.id,
-                result_len = outcome.result.len(),
+                result_len = match &outcome.result {
+                    crate::multimodal::ToolResultContent::Text(text) => text.len(),
+                    crate::multimodal::ToolResultContent::Image { image } => image.base64.len(),
+                },
                 "appending tool result to messages"
             );
-            trace!(tool = %tool_call.name, content = %outcome.result, "tool result message content");
-            messages.push(ChatMessage::tool(&tool_call.id, &outcome.result));
+            messages.push(ChatMessage::Tool {
+                tool_call_id: tool_call.id.clone(),
+                content: outcome.result,
+            });
         }
 
         // Record and act on the complete LLM tool-call batch exactly once.

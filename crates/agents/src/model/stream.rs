@@ -80,10 +80,13 @@ pub trait LlmProvider: Send + Sync {
         None
     }
 
-    /// Whether this provider supports vision (image inputs).
-    /// When true, tool results containing images will be sent as multimodal
-    /// content blocks instead of stripping the image data.
+    /// Whether this model accepts image inputs.
     fn supports_vision(&self) -> bool {
+        false
+    }
+
+    /// Whether this model and API accept images as function call outputs.
+    fn supports_tool_images(&self) -> bool {
         false
     }
 
