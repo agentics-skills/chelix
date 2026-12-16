@@ -11,7 +11,7 @@ use {
 use chelix_common::{
     ContextBudgetMetadata, ReasoningContent,
     hooks::{ChannelBinding, HookAction, HookPayload, HookRegistry},
-    tool_lifecycle::ToolLifecycleEvent,
+    tool_lifecycle::{ToolLifecycleEvent, ToolResultBlock},
 };
 
 use crate::{
@@ -609,13 +609,13 @@ pub(crate) fn apply_before_llm_call_modify_payload(
         ));
     }
 
-    let mut images: std::collections::HashMap<_, _> = messages
+    let mut approved: std::collections::HashMap<_, _> = messages
         .iter()
-        .filter_map(ChatMessage::tool_image)
+        .filter_map(ChatMessage::tool_blocks)
         .collect();
-    for (call_id, image) in parsed.iter().filter_map(ChatMessage::tool_image) {
+    for (call_id, blocks) in parsed.iter().filter_map(ChatMessage::tool_blocks) {
         anyhow::ensure!(
-            images.remove(call_id) == Some(image),
+            approved.remove(call_id) == Some(blocks),
             "BeforeLLMCall returned an unmatched, modified or duplicate tool image for call {call_id}"
         );
     }
@@ -807,11 +807,16 @@ pub(crate) fn estimate_prompt_text_tokens(text: &str) -> usize {
 
 #[must_use]
 pub(crate) fn estimate_message_tokens(message: &ChatMessage) -> usize {
-    if let Some((call_id, image)) = message.tool_image() {
-        // Estimate the optimized image locally by its grid of 32-pixel patches.
-        let patches = image.width.div_ceil(32) as usize * image.height.div_ceil(32) as usize;
+    if let Some((call_id, blocks)) = message.tool_blocks() {
         let envelope = ChatMessage::tool(call_id, "").to_openai_value();
-        return estimate_prompt_text_tokens(&envelope.to_string()).saturating_add(patches);
+        let initial = estimate_prompt_text_tokens(&envelope.to_string());
+        return blocks.blocks().iter().fold(initial, |total, block| {
+            total.saturating_add(match block {
+                ToolResultBlock::Text { text } => estimate_prompt_text_tokens(text),
+                ToolResultBlock::Image { image } => (image.width.div_ceil(32) as usize)
+                    .saturating_mul(image.height.div_ceil(32) as usize),
+            })
+        });
     }
     estimate_prompt_text_tokens(&message.to_openai_value().to_string())
 }
@@ -937,21 +942,37 @@ mod tests {
             estimate_message_tokens, fallback_final_text_source, public_tool_arguments,
             streaming_tool_call_message_content,
         },
-        crate::multimodal::ToolResultContent,
-        chelix_common::tool_lifecycle::ToolImage,
+        crate::multimodal::{ToolImage, ToolResultBlock, ToolResultContent},
         serde_json::json,
     };
 
     fn image_message(base64: &str) -> ChatMessage {
         ChatMessage::Tool {
             tool_call_id: "call_image".into(),
-            content: ToolResultContent::Image {
-                image: ToolImage {
-                    media_type: "image/png".into(),
-                    width: 65,
-                    height: 33,
-                    base64: base64.into(),
-                },
+            content: ToolResultContent::Blocks {
+                blocks: vec![
+                    ToolResultBlock::Image {
+                        image: ToolImage {
+                            media_type: "image/png".into(),
+                            width: 32,
+                            height: 32,
+                            base64: "AQID".into(),
+                        },
+                    },
+                    ToolResultBlock::Text {
+                        text: "after".into(),
+                    },
+                    ToolResultBlock::Image {
+                        image: ToolImage {
+                            media_type: "image/png".into(),
+                            width: 65,
+                            height: 33,
+                            base64: base64.into(),
+                        },
+                    },
+                ]
+                .try_into()
+                .unwrap_or_else(|error| panic!("invalid test blocks: {error}")),
             },
         }
     }
@@ -962,7 +983,7 @@ mod tests {
         let mut messages = vec![original.clone()];
         let payload = json!({"messages": [original.to_openai_value()]});
         apply_before_llm_call_modify_payload(&mut messages, payload)?;
-        assert_eq!(messages[0].tool_image(), original.tool_image());
+        assert_eq!(messages[0].tool_blocks(), original.tool_blocks());
         Ok(())
     }
 
@@ -995,7 +1016,7 @@ mod tests {
     fn tool_image_estimate_uses_pixel_dimensions_and_call_envelope() {
         let envelope = estimate_message_tokens(&ChatMessage::tool("call_image", ""));
         for image in [image_message("AQID"), image_message(&"A".repeat(16_384))] {
-            assert_eq!(estimate_message_tokens(&image), envelope + 3 * 2);
+            assert_eq!(estimate_message_tokens(&image), envelope + 1 + 2 + 3 * 2);
         }
     }
 

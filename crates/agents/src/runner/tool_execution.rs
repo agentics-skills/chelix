@@ -4,7 +4,7 @@ use {
     chelix_common::{
         ContextBudgetMetadata,
         hooks::{ChannelBinding, HookAction, HookPayload, HookRegistry},
-        tool_lifecycle::{ToolImage, ToolLifecycleEvent, ToolLifecycleUpdate},
+        tool_lifecycle::{ToolLifecycleEvent, ToolLifecycleUpdate},
     },
     chelix_sessions::ToolResultStore,
     tokio::time::{Instant, MissedTickBehavior},
@@ -14,10 +14,10 @@ use {
 
 use crate::{
     model::{ToolCall, ToolCallArgumentSource, ToolChoice},
-    multimodal::ToolResultContent,
+    multimodal::{RawToolResult, ToolResultBlocks, ToolResultContent},
     tool_arg_validator::validate_tool_args,
     tool_context::ToolExecutionContext,
-    tool_registry::{ToolRegistry, Truncation},
+    tool_registry::{ToolRegistry, ToolResultPersistence, Truncation},
 };
 
 use super::{
@@ -25,7 +25,8 @@ use super::{
     RunnerToolLifecycleEvent, TOOL_PERMISSION_SKIP_ERROR, ToolPermissionDecision,
     ToolPermissionPhase, ToolPermissionRequest, deliver_tool_lifecycle, enrich_tool_arguments,
     log_tool_argument_diagnostic, public_tool_arguments, resolve_tool_lookup, sanitize_tool_name,
-    tool_permission_deny_error, tool_result::persist_and_truncate,
+    tool_permission_deny_error,
+    tool_result::{persist_and_truncate, sanitize_tool_result},
 };
 
 #[derive(Debug)]
@@ -34,6 +35,24 @@ pub(crate) struct ToolExecutionOutcome {
     pub error: Option<String>,
     pub rejected: bool,
     pub result: ToolResultContent,
+}
+
+struct InvocationResult {
+    raw: RawToolResult,
+    has_raw_result: bool,
+    success: bool,
+    error: Option<String>,
+}
+
+impl InvocationResult {
+    fn failed(error: String) -> Self {
+        Self {
+            raw: RawToolResult::Value(serde_json::json!({"error": error})),
+            has_raw_result: false,
+            success: false,
+            error: Some(error),
+        }
+    }
 }
 
 pub(crate) struct ToolInvocationExecutor<'a> {
@@ -178,15 +197,12 @@ impl ToolInvocationExecutor<'_> {
         }
 
         if let Some(error) = validation_error {
-            let raw_result = serde_json::json!({ "error": error.clone() });
             let (result, _) = self
                 .prepare_agent_result(
                     tool_call,
                     tool.as_ref(),
                     &execution_arguments,
-                    &raw_result,
-                    false,
-                    false,
+                    &mut InvocationResult::failed(error.clone()),
                 )
                 .await?;
             self.emit(
@@ -229,41 +245,22 @@ impl ToolInvocationExecutor<'_> {
             },
             None => execution.await?,
         };
-        let (
-            mut success,
-            wrapped_result,
-            mut error,
-            effective_public_arguments,
-            effective_arguments,
-        ) = raw_execution;
+        let (mut invocation, effective_public_arguments, effective_arguments) = raw_execution;
         let public_arguments = public_tool_arguments(&effective_public_arguments);
-        let has_raw_result = wrapped_result.get("result").is_some();
-        let raw_result = wrapped_result
-            .get("result")
-            .cloned()
-            .unwrap_or_else(|| wrapped_result.clone());
-        let (mut result, mut image) = self
+        let (result, blocks) = self
             .prepare_agent_result(
                 tool_call,
                 tool.as_ref(),
                 &effective_arguments,
-                &raw_result,
-                has_raw_result,
-                success,
+                &mut invocation,
             )
             .await?;
-        if image.is_some() && !self.supports_tool_images {
-            let reason = format!(
-                "{}: the selected model or API does not support tool result images",
-                tool_call.name
-            );
-            warn!(tool = %tool_call.name, error = %reason, "tool image rejected");
-            result = serde_json::to_string_pretty(&serde_json::json!({"error": reason}))
-                .map_err(anyhow::Error::from)?;
-            error = Some(reason);
-            success = false;
-            image = None;
-        }
+        let InvocationResult {
+            raw,
+            has_raw_result,
+            success,
+            error,
+        } = invocation;
 
         self.emit(
             tool_call,
@@ -301,10 +298,10 @@ impl ToolInvocationExecutor<'_> {
                 arguments: public_arguments,
                 success,
                 result: Some(result.clone()),
-                image: image.clone(),
+                image: blocks.clone(),
                 error: error.clone(),
             },
-            has_raw_result.then_some(raw_result),
+            has_raw_result.then(|| raw.into_value()),
         )
         .await?;
 
@@ -312,8 +309,8 @@ impl ToolInvocationExecutor<'_> {
             success,
             error,
             rejected: false,
-            result: match image {
-                Some(image) => ToolResultContent::Image { image },
+            result: match blocks {
+                Some(blocks) => ToolResultContent::Blocks { blocks },
                 None => ToolResultContent::Text(result),
             },
         })
@@ -423,15 +420,12 @@ impl ToolInvocationExecutor<'_> {
         sequence: &mut u64,
         emit_result_ready: bool,
     ) -> Result<ToolExecutionOutcome, AgentRunError> {
-        let raw_result = serde_json::json!({ "error": error.clone() });
         let (result, _) = self
             .prepare_agent_result(
                 tool_call,
                 tool,
                 execution_arguments,
-                &raw_result,
-                false,
-                false,
+                &mut InvocationResult::failed(error.clone()),
             )
             .await?;
         if emit_result_ready {
@@ -477,16 +471,7 @@ impl ToolInvocationExecutor<'_> {
         mut public_arguments: serde_json::Value,
         mut arguments: serde_json::Value,
         sequence: &mut u64,
-    ) -> Result<
-        (
-            bool,
-            serde_json::Value,
-            Option<String>,
-            serde_json::Value,
-            serde_json::Value,
-        ),
-        AgentRunError,
-    > {
+    ) -> Result<(InvocationResult, serde_json::Value, serde_json::Value), AgentRunError> {
         if let Some(hooks) = self.hook_registry {
             let payload = HookPayload::BeforeToolCall {
                 session_key: self.session_key.to_owned(),
@@ -498,13 +483,7 @@ impl ToolInvocationExecutor<'_> {
                 Ok(HookAction::Block(reason)) => {
                     warn!(tool = %execution_name, reason = %reason, "tool call blocked by hook");
                     let error = format!("blocked by hook: {reason}");
-                    return Ok((
-                        false,
-                        serde_json::json!({ "error": error.clone() }),
-                        Some(error),
-                        public_arguments,
-                        arguments,
-                    ));
+                    return Ok((InvocationResult::failed(error), public_arguments, arguments));
                 },
                 Ok(HookAction::ModifyPayload(value)) => {
                     public_arguments = public_arguments_after_hook(&value, self.tool_context);
@@ -522,9 +501,7 @@ impl ToolInvocationExecutor<'_> {
                                 "tool call rejected after BeforeToolCall hook modified arguments"
                             );
                             return Ok((
-                                false,
-                                serde_json::json!({ "error": error.clone() }),
-                                Some(error),
+                                InvocationResult::failed(error),
                                 public_arguments,
                                 arguments,
                             ));
@@ -539,9 +516,7 @@ impl ToolInvocationExecutor<'_> {
                                 "tool call rejected after BeforeToolCall hook modified arguments"
                             );
                             return Ok((
-                                false,
-                                serde_json::json!({ "error": error.clone() }),
-                                Some(error),
+                                InvocationResult::failed(error),
                                 public_arguments,
                                 arguments,
                             ));
@@ -557,13 +532,7 @@ impl ToolInvocationExecutor<'_> {
 
         let Some(tool) = tool else {
             let error = format!("unknown tool: {execution_name}");
-            return Ok((
-                false,
-                serde_json::json!({ "error": error.clone() }),
-                Some(error),
-                public_arguments,
-                arguments,
-            ));
+            return Ok((InvocationResult::failed(error), public_arguments, arguments));
         };
 
         let lifecycle_arguments = public_tool_arguments(&public_arguments);
@@ -593,7 +562,7 @@ impl ToolInvocationExecutor<'_> {
 
         let execution_context =
             ToolExecutionContext::from_runner(self.tool_context, arguments.clone());
-        let execution = tool.execute_with_context(public_arguments.clone(), &execution_context);
+        let execution = tool.execute_for_runner(public_arguments.clone(), &execution_context);
         tokio::pin!(execution);
         let mut interval = tokio::time::interval_at(
             Instant::now() + Duration::from_secs(1),
@@ -623,35 +592,32 @@ impl ToolInvocationExecutor<'_> {
         };
 
         match execution_result {
-            Ok(value) => {
-                let has_error = value.get("error").is_some()
-                    || value.get("success") == Some(&serde_json::json!(false));
-                let error = has_error
-                    .then(|| {
-                        value
-                            .get("error")
-                            .and_then(|item| item.as_str())
-                            .map(str::to_owned)
-                    })
-                    .flatten();
-                self.dispatch_after_tool_call(execution_name, !has_error, Some(value.clone()))
+            Ok(raw) => {
+                let value = raw.value();
+                let success = value.get("error").is_none()
+                    && value.get("success").and_then(serde_json::Value::as_bool) != Some(false);
+                let error = value
+                    .get("error")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned);
+                self.dispatch_after_tool_call(execution_name, success, Some(value.clone()))
                     .await;
                 Ok((
-                    !has_error,
-                    serde_json::json!({ "result": value }),
-                    error,
+                    InvocationResult {
+                        raw,
+                        has_raw_result: true,
+                        success,
+                        error,
+                    },
                     public_arguments,
                     arguments,
                 ))
             },
             Err(error) => {
-                let error = error.to_string();
                 self.dispatch_after_tool_call(execution_name, false, None)
                     .await;
                 Ok((
-                    false,
-                    serde_json::json!({ "error": error.clone() }),
-                    Some(error),
+                    InvocationResult::failed(error.to_string()),
                     public_arguments,
                     arguments,
                 ))
@@ -680,15 +646,41 @@ impl ToolInvocationExecutor<'_> {
         }
     }
 
+    async fn prepare_blocks(
+        &self,
+        tool: &dyn crate::tool_registry::AgentTool,
+        result: &mut serde_json::Value,
+    ) -> anyhow::Result<Option<ToolResultBlocks>> {
+        if let Some(error) = result.get("error") {
+            match error.as_str() {
+                Some(reason) => anyhow::bail!("{reason}"),
+                None => anyhow::bail!("tool image result rejected by hook: {error}"),
+            }
+        }
+        anyhow::ensure!(
+            result.get("success").and_then(serde_json::Value::as_bool) != Some(false),
+            "tool image result rejected by hook"
+        );
+        let Some(mut blocks) = tool.take_result_blocks(result).await? else {
+            return Ok(None);
+        };
+        anyhow::ensure!(
+            self.supports_tool_images,
+            "the selected model or API does not support tool result images"
+        );
+        blocks.map_text(sanitize_tool_result);
+        Ok(Some(blocks))
+    }
+
     async fn prepare_agent_result(
         &self,
         tool_call: &ToolCall,
         tool: Option<&Arc<dyn crate::tool_registry::AgentTool>>,
         arguments: &serde_json::Value,
-        raw_result: &serde_json::Value,
-        has_raw_result: bool,
-        success: bool,
-    ) -> Result<(String, Option<ToolImage>), AgentRunError> {
+        invocation: &mut InvocationResult,
+    ) -> Result<(String, Option<ToolResultBlocks>), AgentRunError> {
+        let raw_result = invocation.raw.value();
+        let has_raw_result = invocation.has_raw_result;
         let mut agent_result = if has_raw_result {
             match tool {
                 Some(tool) => tool.agent_result(arguments, raw_result).await?,
@@ -734,21 +726,34 @@ impl ToolInvocationExecutor<'_> {
             }
         }
 
-        let image = if success
-            && agent_result.get("error").is_none()
-            && agent_result
-                .get("success")
-                .and_then(serde_json::Value::as_bool)
-                != Some(false)
+        let blocks = if invocation.success
+            && matches!(invocation.raw, RawToolResult::WithImages(_))
             && let Some(tool) = tool
         {
-            tool.take_result_image(&mut agent_result).await?
+            match self.prepare_blocks(tool.as_ref(), &mut agent_result).await {
+                Ok(blocks) => blocks,
+                Err(error) => {
+                    let reason = format!("{}: {error}", tool_call.name);
+                    warn!(tool = %tool_call.name, error = %reason, "tool image rejected");
+                    let text = serde_json::to_string_pretty(&serde_json::json!({"error": reason}))
+                        .map_err(anyhow::Error::from)?;
+                    invocation.success = false;
+                    invocation.error = Some(reason);
+                    return Ok((text, None));
+                },
+            }
         } else {
             None
         };
-        let persistence = tool
-            .map(|tool| tool.result_persistence(arguments))
-            .unwrap_or_default();
+        let (truncation, persistence) = if blocks.is_some() {
+            (Truncation::Off, ToolResultPersistence::Off)
+        } else {
+            (
+                truncation,
+                tool.map(|tool| tool.result_persistence(arguments))
+                    .unwrap_or_default(),
+            )
+        };
         let id = self.agent_id.to_owned();
         let max_tool_result_bytes = self
             .config_service
@@ -773,7 +778,7 @@ impl ToolInvocationExecutor<'_> {
             preserve_prefix,
         )
         .await
-        .map(|text| (text, image))
+        .map(|text| (text, blocks))
         .map_err(Into::into)
     }
 

@@ -12,8 +12,18 @@ use {async_trait::async_trait, tokio::sync::RwLock};
 use tracing::info;
 
 use {
-    chelix_agents::tool_registry::{AgentTool, ToolRegistry},
-    chelix_mcp::tool_bridge::{McpAgentTool, McpToolBridge},
+    chelix_agents::{
+        multimodal::{
+            RawToolResult, ToolImageSource, ToolResultBlock, ToolResultBlocks, prepare_tool_image,
+        },
+        tool_context::ToolExecutionContext,
+        tool_registry::{AgentTool, ToolRegistry},
+    },
+    chelix_mcp::{
+        tool_bridge::{McpAgentTool, McpToolBridge, text_result},
+        types::ToolContent,
+    },
+    serde_json::Value,
 };
 
 /// Thin adapter that implements `AgentTool` (agents crate) by delegating to
@@ -30,13 +40,59 @@ impl AgentTool for McpToolAdapter {
         McpAgentTool::description(&self.0)
     }
 
-    fn parameters_schema(&self) -> serde_json::Value {
+    fn parameters_schema(&self) -> Value {
         McpAgentTool::parameters_schema(&self.0)
     }
 
-    async fn execute(&self, params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
-        Ok(McpAgentTool::execute(&self.0, params).await?)
+    async fn execute(&self, params: Value) -> anyhow::Result<Value> {
+        Ok(self.0.execute(params).await?.into_value())
     }
+
+    async fn execute_for_runner(
+        &self,
+        params: Value,
+        _: &ToolExecutionContext,
+    ) -> anyhow::Result<RawToolResult> {
+        Ok(self.0.execute(params).await?)
+    }
+
+    async fn take_result_blocks(
+        &self,
+        result: &mut Value,
+    ) -> anyhow::Result<Option<ToolResultBlocks>> {
+        take_mcp_blocks(result).await
+    }
+}
+
+async fn take_mcp_blocks(result: &mut Value) -> anyhow::Result<Option<ToolResultBlocks>> {
+    let Some(content) = result.get_mut("content") else {
+        return Ok(None);
+    };
+    let content: Vec<ToolContent> = serde_json::from_value(content.take())?;
+    *result = text_result(&content);
+    if !content
+        .iter()
+        .any(|block| matches!(block, ToolContent::Image { .. }))
+    {
+        return Ok(None);
+    }
+    tokio::task::spawn_blocking(move || prepare_blocks(content))
+        .await?
+        .map(Some)
+}
+
+fn prepare_blocks(content: Vec<ToolContent>) -> anyhow::Result<ToolResultBlocks> {
+    let mut blocks = Vec::with_capacity(content.len());
+    for item in content {
+        blocks.push(match item {
+            ToolContent::Text { text } => ToolResultBlock::Text { text },
+            ToolContent::Image { data, mime_type } => ToolResultBlock::Image {
+                image: prepare_tool_image(mime_type, data, ToolImageSource::Original)?,
+            },
+            ToolContent::Resource { .. } => continue,
+        });
+    }
+    ToolResultBlocks::try_from(blocks).map_err(anyhow::Error::msg)
 }
 
 /// Synchronize MCP tool bridges into the shared [`ToolRegistry`].
@@ -71,6 +127,37 @@ pub async fn sync_mcp_tools(
 mod tests {
     use {super::*, chelix_mcp::McpRegistry};
 
+    const RED: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12P4z8AAAAMBAQAY3Y2wAAAAAElFTkSuQmCC";
+    const BLUE: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVQI12NkYPjPwMAAAAQKAQHG3MtRAAAAAElFTkSuQmCC";
+
+    #[tokio::test]
+    async fn extracts_ordered_images_and_projects_their_text() -> anyhow::Result<()> {
+        let mut result = serde_json::json!({"content":[
+            {"type":"text","text":"first"},
+            {"type":"image","data":RED,"mimeType":"image/png"},
+            {"type":"text","text":"second"},
+            {"type":"image","data":BLUE,"mimeType":"image/png"}
+        ]});
+        let Some(blocks) = take_mcp_blocks(&mut result).await? else {
+            panic!("expected MCP images")
+        };
+        assert_eq!(result, serde_json::json!({"content":["first","second"]}));
+        assert!(matches!(blocks.blocks(), [
+            ToolResultBlock::Text { text: first }, ToolResultBlock::Image { image: red },
+            ToolResultBlock::Text { text: second }, ToolResultBlock::Image { image: blue }
+        ] if first == "first" && red.base64 == RED && red.width == 1 && second == "second" && blue.base64 == BLUE && blue.width == 2));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_a_corrupt_image_in_a_sequence() {
+        let mut result = serde_json::json!({"content":[
+            {"type":"image","data":RED,"mimeType":"image/png"},
+            {"type":"image","data":"iVBORw0KGgo=","mimeType":"image/png"}
+        ]});
+        assert!(take_mcp_blocks(&mut result).await.is_err());
+    }
+
     /// Minimal fake tool implementing AgentTool for testing sync logic.
     struct FakeTool(&'static str);
 
@@ -84,11 +171,11 @@ mod tests {
             "fake"
         }
 
-        fn parameters_schema(&self) -> serde_json::Value {
+        fn parameters_schema(&self) -> Value {
             serde_json::json!({})
         }
 
-        async fn execute(&self, _params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
+        async fn execute(&self, _params: Value) -> anyhow::Result<Value> {
             Ok(serde_json::json!({}))
         }
     }

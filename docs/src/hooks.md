@@ -95,11 +95,13 @@ provider name, model ID, and iteration count. Use it to:
 | `tool_count`  | number | Number of tool schemas sent to the LLM                     |
 | `iteration`   | number | 1-based loop iteration                                     |
 
-For a tool result that carries an image, `content` is an object. Its `toolImage`
-field contains `mediaType`, `width`, `height`, and `base64`. A `ModifyPayload`
-hook can replace the image with a text string or return the original image once
-with its original `tool_call_id` and identical content. Adding, changing, or
-duplicating a tool image causes the agent run to fail.
+For an image-bearing tool result, `content.toolImage` is an ordered array.
+Each text block has `type: "text"` and `text`. Each image block has
+`type: "image"` and an `image` object with `mediaType`, `width`, `height`,
+and `base64`. A single image occupies one array element. A `ModifyPayload`
+hook can replace the result with a text string or return the original array
+once with its original `tool_call_id`. Adding, changing, reordering, or
+duplicating blocks causes the agent run to fail.
 
 ### AfterLLMCall
 
@@ -129,8 +131,14 @@ working for sessions that do not originate from a channel integration.
 `MessageReceived` keeps its legacy `channel` string field and adds the richer
 object as `channel_binding`. `BeforeToolCall`, `AfterToolCall`, and
 `SessionStart` expose the same richer object as `channel`. `ToolResultPersist`
-has a schema field reserved for the same shape, but that event is not currently
-dispatched.
+also receives `channel`.
+
+For image-bearing MCP results, `AfterToolCall` and `ToolResultPersist` receive
+`result.content` with ordered MCP text and image blocks. Each image carries
+`mimeType` and Base64 `data`. For `read_media`, the image result carries
+`mediaType` and `base64`. `ToolResultPersist` runs before image preparation:
+`ModifyPayload` replaces the result used for extraction and `Block` returns a
+tool error.
 
 | Field          | Type        | Description                                                                    |
 | -------------- | ----------- | ------------------------------------------------------------------------------ |

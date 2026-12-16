@@ -330,26 +330,33 @@ mod tool_image_tests {
     use {super::*, chelix_common::tool_lifecycle::ToolImage, serde_json::json};
 
     #[test]
-    fn replays_completed_image_for_its_matching_call() -> Result<(), ChatMessageConversionError> {
+    fn replays_completed_blocks_for_their_matching_call() -> Result<(), ChatMessageConversionError>
+    {
         let image = ToolImage {
             media_type: "image/png".into(),
             width: 96,
             height: 64,
             base64: "AQIDBA==".into(),
         };
+        let blocks = json!([{"type":"text","text":"snapshot"}, {"type":"image","image": image}]);
         let assistant = json!({
             "role": "assistant", "tool_calls": [{
-                "id": "call_image", "function": {"name": "read_media", "arguments": "{}"}
+                "id": "call_image", "function": {"name": "mcp__browser__snapshot", "arguments": "{}"}
             }]
         });
         let completed = json!({
             "role": "tool_lifecycle", "stage": "completed", "toolCallId": "call_image",
-            "toolName": "read_media", "sequence": 3, "emittedAtMs": 5, "arguments": {},
-            "success": true, "result": "{}", "image": image, "error": null
+            "toolName": "mcp__browser__snapshot", "sequence": 3, "emittedAtMs": 5, "arguments": {},
+            "success": true, "result": "snapshot", "image": blocks, "error": null
         });
         let messages = values_to_chat_messages(&[assistant, completed.clone(), completed])?;
         assert_eq!(messages.len(), 2);
-        assert_eq!(messages[1].tool_image(), Some(("call_image", &image)));
+        assert_eq!(
+            messages[1].to_openai_value(),
+            json!({
+                "role":"tool", "tool_call_id":"call_image", "content":{"toolImage":blocks}
+            })
+        );
         Ok(())
     }
 

@@ -292,7 +292,7 @@ impl LlmProvider for OpenAiProvider {
         if !self.supports_tool_images()
             && messages
                 .iter()
-                .any(|message| message.tool_image().is_some())
+                .any(|message| message.tool_blocks().is_some())
         {
             let error = format!(
                 "model `{}` on {:?} does not support tool result images",
@@ -462,13 +462,14 @@ pub(super) mod tests {
 
         let image = ChatMessage::Tool {
             tool_call_id: "call_1".into(),
-            content: ToolResultContent::Image {
-                image: ToolImage {
+            content: ToolResultContent::Blocks {
+                blocks: ToolImage {
                     media_type: "image/png".into(),
                     width: 1,
                     height: 1,
                     base64: "AQID".into(),
-                },
+                }
+                .into(),
             },
         };
         let text_model = configure_reasoning(

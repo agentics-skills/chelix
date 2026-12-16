@@ -1,6 +1,6 @@
 use {
     super::types::ToolCall,
-    crate::multimodal::ToolResultContent,
+    crate::multimodal::{ToolResultBlocks, ToolResultContent},
     chelix_common::{
         ProviderOutputItem, ProviderOutputPayload, ProviderSegmentId, ReasoningContent,
     },
@@ -165,14 +165,14 @@ impl ChatMessage {
         }
     }
 
-    /// The call ID and image of an image-bearing tool result.
+    /// The call ID and ordered blocks of an image-bearing tool result.
     #[must_use]
-    pub fn tool_image(&self) -> Option<(&str, &chelix_common::tool_lifecycle::ToolImage)> {
+    pub fn tool_blocks(&self) -> Option<(&str, &ToolResultBlocks)> {
         match self {
             Self::Tool {
                 tool_call_id,
-                content: ToolResultContent::Image { image },
-            } => Some((tool_call_id, image)),
+                content: ToolResultContent::Blocks { blocks },
+            } => Some((tool_call_id, blocks)),
             _ => None,
         }
     }
