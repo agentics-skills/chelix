@@ -3,13 +3,14 @@
 use std::sync::Arc;
 
 use {
-    anyhow::{Context, ensure},
+    anyhow::Context,
     async_trait::async_trait,
-    base64::{Engine as _, engine::general_purpose::STANDARD as BASE64},
-    chelix_agents::tool_registry::{AgentTool, ToolResultPersistence, Truncation},
-    chelix_common::tool_lifecycle::ToolImage,
+    chelix_agents::{
+        multimodal::{RawToolResult, ToolImageSource, ToolResultBlocks, prepare_tool_image},
+        tool_context::ToolExecutionContext,
+        tool_registry::{AgentTool, ToolResultPersistence, Truncation},
+    },
     chelix_protocol::{ReadMediaRequest, ReadMediaResponse},
-    image::ImageFormat,
     serde::Deserialize,
     serde_json::{Value, json},
 };
@@ -27,6 +28,19 @@ impl ReadMediaTool {
     #[must_use]
     pub fn new(service: Arc<ManagedToolsService>) -> Self {
         Self { service }
+    }
+
+    async fn read(&self, session_key: &str, params: Value) -> anyhow::Result<RawToolResult> {
+        let input = parse_input(params)?;
+        let result = self.service.read_media(session_key, input).await;
+        record_metrics(&result);
+        let response = result?;
+        Ok(match response {
+            ReadMediaResponse::Image { .. } => {
+                RawToolResult::WithImages(serde_json::to_value(response)?)
+            },
+            ReadMediaResponse::Pdf { .. } => RawToolResult::Value(serde_json::to_value(response)?),
+        })
     }
 }
 
@@ -88,7 +102,10 @@ impl AgentTool for ReadMediaTool {
         ToolResultPersistence::Off
     }
 
-    async fn take_result_image(&self, result: &mut Value) -> anyhow::Result<Option<ToolImage>> {
+    async fn take_result_blocks(
+        &self,
+        result: &mut Value,
+    ) -> anyhow::Result<Option<ToolResultBlocks>> {
         if result.get("kind").is_none() && result.get("base64").is_none() {
             return Ok(None);
         }
@@ -101,34 +118,24 @@ impl AgentTool for ReadMediaTool {
         else {
             return Ok(None);
         };
-        let image = tokio::task::spawn_blocking(move || -> anyhow::Result<ToolImage> {
-            let data = BASE64
-                .decode(&base64)
-                .context("invalid read_media image base64")?;
-            ensure!(data.len() == bytes, "read_media image byte count mismatch");
-            let format = image::guess_format(&data).context("invalid read_media image format")?;
-            ensure!(
-                matches!(
-                    format,
-                    ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP
-                ) && format.to_mime_type() == media_type,
-                "unsupported or mismatched read_media image MIME type"
-            );
-            let decoded = image::load_from_memory_with_format(&data, format)
-                .context("invalid read_media image data")?;
-            Ok(ToolImage {
-                media_type,
-                width: decoded.width(),
-                height: decoded.height(),
-                base64,
-            })
+        let image = tokio::task::spawn_blocking(move || {
+            prepare_tool_image(media_type, base64, ToolImageSource::Optimized { bytes })
         })
         .await??;
         result
             .as_object_mut()
             .context("invalid read_media image object")?
             .remove("base64");
-        Ok(Some(image))
+        Ok(Some(image.into()))
+    }
+
+    async fn execute_for_runner(
+        &self,
+        params: Value,
+        context: &ToolExecutionContext,
+    ) -> anyhow::Result<RawToolResult> {
+        self.read(context.require_session_key()?.as_str(), params)
+            .await
     }
 
     async fn execute(&self, params: Value) -> anyhow::Result<Value> {
@@ -138,10 +145,7 @@ impl AgentTool for ReadMediaTool {
             .filter(|value| !value.is_empty())
             .ok_or_else(|| anyhow::anyhow!("missing session id"))?
             .to_string();
-        let input = parse_input(params)?;
-        let result = self.service.read_media(&session_key, input).await;
-        record_metrics(&result);
-        Ok(serde_json::to_value(result?)?)
+        Ok(self.read(&session_key, params).await?.into_value())
     }
 }
 
@@ -184,7 +188,13 @@ fn record_metrics(_result: &crate::Result<ReadMediaResponse>) {}
 
 #[cfg(test)]
 mod tests {
-    use {super::*, crate::sandbox::ToolsServiceEndpoint};
+    use {
+        super::*,
+        crate::sandbox::ToolsServiceEndpoint,
+        base64::{Engine as _, engine::general_purpose::STANDARD as BASE64},
+        chelix_agents::multimodal::ToolImage,
+        image::ImageFormat,
+    };
 
     fn client(base_url: String, token: &str) -> Arc<ManagedToolsService> {
         ManagedToolsService::for_test(ToolsServiceEndpoint {
@@ -282,26 +292,30 @@ mod tests {
             .await;
         let tool = ReadMediaTool::new(client(server.url(), "media-token"));
 
-        let mut result = tool
-            .execute(json!({
-                "filePath": "/workspace/image.png",
-                "_session_key": "session:test"
-            }))
-            .await
-            .unwrap_or_else(|error| panic!("execute failed: {error}"));
+        let context =
+            ToolExecutionContext::for_session(chelix_sessions::SessionKey::new("session:test"));
+        let RawToolResult::WithImages(mut result) = tool
+            .execute_for_runner(json!({"filePath": "/workspace/image.png"}), &context)
+            .await?
+        else {
+            panic!("expected image result")
+        };
 
         assert_eq!(result["kind"], "image");
         assert_eq!(result["mediaType"], "image/png");
         let image = tool
-            .take_result_image(&mut result)
+            .take_result_blocks(&mut result)
             .await?
             .context("expected image")?;
-        assert_eq!(image, ToolImage {
-            media_type: "image/png".into(),
-            width: 1,
-            height: 1,
-            base64: encoded,
-        });
+        assert_eq!(
+            image,
+            ToolResultBlocks::from(ToolImage {
+                media_type: "image/png".into(),
+                width: 1,
+                height: 1,
+                base64: encoded,
+            })
+        );
         assert!(result.get("base64").is_none());
         assert_eq!(result["bytes"], png.get_ref().len());
         call.assert_async().await;
@@ -316,7 +330,7 @@ mod tests {
             "originalWidth": 1, "originalHeight": 1, "finalWidth": 1, "finalHeight": 1,
             "wasResized": false, "bytes": 8, "base64": "iVBORw0KGgo="
         });
-        assert!(tool.take_result_image(&mut result).await.is_err());
+        assert!(tool.take_result_blocks(&mut result).await.is_err());
     }
 
     #[tokio::test]
@@ -349,19 +363,21 @@ mod tests {
             .await;
         let tool = ReadMediaTool::new(client(server.url(), "media-token"));
 
-        let mut result = tool
-            .execute(json!({
-                "filePath": "/workspace/manual.pdf",
-                "pdf": { "pages": "2-4" },
-                "_session_key": "session:test"
-            }))
+        let context =
+            ToolExecutionContext::for_session(chelix_sessions::SessionKey::new("session:test"));
+        let RawToolResult::Value(result) = tool
+            .execute_for_runner(
+                json!({
+                    "filePath": "/workspace/manual.pdf",
+                    "pdf": { "pages": "2-4" }
+                }),
+                &context,
+            )
             .await
-            .unwrap_or_else(|error| panic!("execute failed: {error}"));
-
-        assert!(matches!(
-            tool.take_result_image(&mut result).await,
-            Ok(None)
-        ));
+            .unwrap_or_else(|error| panic!("execute failed: {error}"))
+        else {
+            panic!("expected PDF result")
+        };
         assert_eq!(result["kind"], "pdf");
         assert_eq!(result["startPage"], 2);
         assert_eq!(result["endPage"], 4);

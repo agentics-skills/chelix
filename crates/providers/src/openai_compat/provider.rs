@@ -9,7 +9,7 @@ use {
     anyhow::{Context, Result},
     chelix_agents::{
         model::{ChatMessage, StreamEvent, Usage, UserContent},
-        multimodal::{ToolResultContent, build_data_uri},
+        multimodal::{ToolResultBlock, ToolResultContent, build_data_uri},
     },
     chelix_common::{
         ItemPositionAllocator, ProviderItemId, ProviderItemPosition, ProviderItemUpdate,
@@ -272,11 +272,22 @@ pub fn to_responses_input(messages: &[ChatMessage]) -> Vec<serde_json::Value> {
             } => {
                 let output = match content {
                     ToolResultContent::Text(text) => serde_json::Value::String(text.clone()),
-                    ToolResultContent::Image { image } => serde_json::json!([{
-                        "type": "input_image",
-                        "image_url": build_data_uri(&image.media_type, &image.base64),
-                        "detail": "high",
-                    }]),
+                    ToolResultContent::Blocks { blocks } => serde_json::Value::Array(
+                        blocks
+                            .blocks()
+                            .iter()
+                            .map(|block| match block {
+                                ToolResultBlock::Text { text } => {
+                                    serde_json::json!({"type":"input_text", "text":text})
+                                },
+                                ToolResultBlock::Image { image } => serde_json::json!({
+                                    "type": "input_image",
+                                    "image_url": build_data_uri(&image.media_type, &image.base64),
+                                    "detail": "high",
+                                }),
+                            })
+                            .collect(),
+                    ),
                 };
                 vec![serde_json::json!({
                     "type": "function_call_output",

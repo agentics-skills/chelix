@@ -274,10 +274,10 @@ impl ChatReconstruction {
         let content = match lifecycle.update {
             ToolLifecycleUpdate::Completed {
                 success: true,
-                image: Some(image),
+                image: Some(blocks),
                 error: None,
                 ..
-            } => ToolResultContent::Image { image },
+            } => ToolResultContent::Blocks { blocks },
             ToolLifecycleUpdate::Completed { result, error, .. } => {
                 ToolResultContent::Text(result.unwrap_or_else(|| {
                     error.map_or_else(String::new, |error| format!("Error: {error}"))

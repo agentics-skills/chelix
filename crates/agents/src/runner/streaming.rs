@@ -25,6 +25,7 @@ use crate::{
         ChatMessage, CompletionOptions, LlmProvider, StreamEvent, ToolCall, ToolChoice, Usage,
         UserContent, decode_tool_call_arguments_from_str, push_capped_provider_raw_event,
     },
+    multimodal::{ToolResultBlock, ToolResultContent},
     response_sanitizer::{clean_response, recover_tool_calls_from_content},
     tool_loop_detector::ToolCallFingerprint,
     tool_parsing::{looks_like_failed_tool_call, parse_tool_calls_from_text},
@@ -1161,8 +1162,11 @@ pub async fn run_agent_loop_streaming_with_limits(
                 tool = %tool_call.name,
                 id = %tool_call.id,
                 result_len = match &outcome.result {
-                    crate::multimodal::ToolResultContent::Text(text) => text.len(),
-                    crate::multimodal::ToolResultContent::Image { image } => image.base64.len(),
+                    ToolResultContent::Text(text) => text.len(),
+                    ToolResultContent::Blocks { blocks } => blocks.blocks().iter().map(|block| match block {
+                        ToolResultBlock::Text { text } => text.len(),
+                        ToolResultBlock::Image { image } => image.base64.len(),
+                    }).sum::<usize>(),
                 },
                 "appending tool result to messages"
             );

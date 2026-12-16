@@ -1,18 +1,76 @@
 //! Model-facing tool results and image data URI conversions.
 
 use {
-    chelix_common::tool_lifecycle::ToolImage,
+    anyhow::{Context, ensure},
+    base64::{Engine as _, engine::general_purpose::STANDARD as BASE64},
+    chelix_media::image_ops::{get_image_metadata, optimize_for_llm},
+    image::ImageFormat,
     serde::{Deserialize, Serialize},
 };
+
+pub use chelix_common::tool_lifecycle::{
+    RawToolResult, ToolImage, ToolResultBlock, ToolResultBlocks,
+};
+
+pub enum ToolImageSource {
+    Original,
+    Optimized { bytes: usize },
+}
+
+/// Validate the encoded image and obtain the dimensions of the bytes sent to the model.
+pub fn prepare_tool_image(
+    media_type: String,
+    base64: String,
+    source: ToolImageSource,
+) -> anyhow::Result<ToolImage> {
+    let data = BASE64
+        .decode(&base64)
+        .context("invalid tool image base64")?;
+    let format = image::guess_format(&data).context("invalid tool image format")?;
+    ensure!(
+        matches!(
+            format,
+            ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP
+        ) && format.to_mime_type() == media_type,
+        "unsupported or mismatched tool image MIME type"
+    );
+    match source {
+        ToolImageSource::Original => {
+            let optimized = optimize_for_llm(&data, None)?;
+            let metadata = get_image_metadata(&optimized.data)?;
+            Ok(ToolImage {
+                media_type: optimized.media_type,
+                width: metadata.width,
+                height: metadata.height,
+                base64: if optimized.was_resized {
+                    BASE64.encode(optimized.data)
+                } else {
+                    base64
+                },
+            })
+        },
+        ToolImageSource::Optimized { bytes } => {
+            ensure!(data.len() == bytes, "read_media image byte count mismatch");
+            let decoded = image::load_from_memory_with_format(&data, format)
+                .context("invalid read_media image data")?;
+            Ok(ToolImage {
+                media_type,
+                width: decoded.width(),
+                height: decoded.height(),
+                base64,
+            })
+        },
+    }
+}
 
 /// The content of one tool call's result in the agent conversation.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum ToolResultContent {
     Text(String),
-    Image {
+    Blocks {
         #[serde(rename = "toolImage")]
-        image: ToolImage,
+        blocks: ToolResultBlocks,
     },
 }
 
@@ -59,20 +117,43 @@ mod tests {
 
     #[test]
     fn tool_image_round_trips_as_structured_content() {
-        let content = ToolResultContent::Image {
-            image: ToolImage {
+        let content = ToolResultContent::Blocks {
+            blocks: ToolImage {
                 media_type: "image/png".into(),
                 width: 96,
                 height: 64,
                 base64: "AQIDBA==".into(),
-            },
+            }
+            .into(),
         };
         let value = serde_json::to_value(&content).unwrap();
-        assert_eq!(value["toolImage"]["mediaType"], "image/png");
+        assert_eq!(value["toolImage"][0]["image"]["mediaType"], "image/png");
         assert_eq!(
             serde_json::from_value::<ToolResultContent>(value).unwrap(),
             content
         );
+    }
+
+    #[test]
+    fn original_image_uses_optimized_bytes_and_dimensions() -> anyhow::Result<()> {
+        use chelix_media::image_ops::DEFAULT_MAX_DIMENSION;
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(DEFAULT_MAX_DIMENSION * 2, 32).write_to(&mut png, ImageFormat::Png)?;
+        let image = prepare_tool_image(
+            "image/png".into(),
+            BASE64.encode(png.into_inner()),
+            ToolImageSource::Original,
+        )?;
+        let output = BASE64.decode(image.base64)?;
+        assert_eq!(image.media_type, "image/jpeg");
+        assert_eq!(image::guess_format(&output)?, ImageFormat::Jpeg);
+        let decoded = image::load_from_memory(&output)?;
+        assert_eq!(
+            (image.width, image.height),
+            (decoded.width(), decoded.height())
+        );
+        assert_eq!(image.width, DEFAULT_MAX_DIMENSION);
+        Ok(())
     }
 
     #[test]

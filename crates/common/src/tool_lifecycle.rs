@@ -48,6 +48,76 @@ impl ToolLifecycleEvent {
     }
 }
 
+/// The tool identifies image-bearing results before hooks receive their JSON.
+pub enum RawToolResult {
+    Value(Value),
+    WithImages(Value),
+}
+
+impl RawToolResult {
+    #[must_use]
+    pub fn value(&self) -> &Value {
+        match self {
+            Self::Value(value) | Self::WithImages(value) => value,
+        }
+    }
+
+    #[must_use]
+    pub fn into_value(self) -> Value {
+        match self {
+            Self::Value(value) | Self::WithImages(value) => value,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ToolResultBlock {
+    Text { text: String },
+    Image { image: ToolImage },
+}
+
+/// Ordered content of one image-bearing tool call.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<ToolResultBlock>")]
+pub struct ToolResultBlocks(Vec<ToolResultBlock>);
+
+impl TryFrom<Vec<ToolResultBlock>> for ToolResultBlocks {
+    type Error = &'static str;
+
+    fn try_from(blocks: Vec<ToolResultBlock>) -> Result<Self, Self::Error> {
+        if blocks
+            .iter()
+            .any(|block| matches!(block, ToolResultBlock::Image { .. }))
+        {
+            Ok(Self(blocks))
+        } else {
+            Err("tool image content requires an image block")
+        }
+    }
+}
+
+impl From<ToolImage> for ToolResultBlocks {
+    fn from(image: ToolImage) -> Self {
+        Self(vec![ToolResultBlock::Image { image }])
+    }
+}
+
+impl ToolResultBlocks {
+    #[must_use]
+    pub fn blocks(&self) -> &[ToolResultBlock] {
+        &self.0
+    }
+
+    pub fn map_text(&mut self, map: impl Fn(&str) -> String) {
+        for block in &mut self.0 {
+            if let ToolResultBlock::Text { text } = block {
+                *text = map(text);
+            }
+        }
+    }
+}
+
 /// An image returned by a tool, with its encoded pixel dimensions.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -108,7 +178,7 @@ pub enum ToolLifecycleUpdate {
         success: bool,
         result: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        image: Option<ToolImage>,
+        image: Option<ToolResultBlocks>,
         error: Option<String>,
     },
     Rejected {

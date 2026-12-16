@@ -199,6 +199,18 @@ Found 15 repositories:
 ...
 ```
 
+### Tool results with images
+
+Chelix prepares each PNG, JPEG, or WebP image with `optimize_for_llm` and
+sends the text and images in server order as `input_text` and `input_image`
+blocks in one Responses API function output. This requires native tools,
+Responses over SSE, and a model with image input and tool calling. An invalid
+image or an incompatible model or API produces a tool error for the whole call.
+
+Image-bearing results use `Off` for both truncation and tool-result file
+persistence. The completed call in the session journal retains the ordered
+blocks for replay.
+
 ## Creating an MCP Server
 
 ### Simple Node.js Server

@@ -1,4 +1,5 @@
 use {
+    crate::multimodal::{RawToolResult, ToolResultBlocks},
     anyhow::Result,
     async_trait::async_trait,
     chelix_config::schema::McpServerId,
@@ -98,12 +99,22 @@ pub trait AgentTool: Send + Sync {
     ) -> Result<serde_json::Value> {
         Ok(raw_result.clone())
     }
-    /// Extract the image for the model from the hook-approved result, retaining its text metadata.
-    async fn take_result_image(
+    /// Extract ordered blocks from the hook-approved result, retaining its text projection.
+    async fn take_result_blocks(
         &self,
         _result: &mut serde_json::Value,
-    ) -> Result<Option<chelix_common::tool_lifecycle::ToolImage>> {
-        Ok(None)
+    ) -> Result<Option<ToolResultBlocks>> {
+        anyhow::bail!("{} returned images without a block extractor", self.name())
+    }
+    /// Preserve the result kind selected by the tool alongside its hook payload.
+    async fn execute_for_runner(
+        &self,
+        params: serde_json::Value,
+        context: &crate::tool_context::ToolExecutionContext,
+    ) -> Result<RawToolResult> {
+        self.execute_with_context(params, context)
+            .await
+            .map(RawToolResult::Value)
     }
     async fn execute(&self, params: serde_json::Value) -> Result<serde_json::Value>;
     /// Execute with trusted runner context separated from public tool arguments.

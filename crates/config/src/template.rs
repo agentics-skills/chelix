@@ -368,6 +368,7 @@ terminal_size = "115x58"             # 115 chars x 58; read when building tools-
 # MCP SERVERS
 # ══════════════════════════════════════════════════════════════════════════════
 # Model Context Protocol servers provide additional tools and capabilities.
+# Image results require native tools, Responses over SSE, and a model with image input and tool calling.
 # See https://modelcontextprotocol.io for available servers.
 
 # [mcp]

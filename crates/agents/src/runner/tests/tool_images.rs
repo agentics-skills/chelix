@@ -18,12 +18,13 @@ use {
     },
     crate::{
         model::ToolCall,
-        multimodal::ToolResultContent,
+        multimodal::{RawToolResult, ToolResultBlock, ToolResultBlocks, ToolResultContent},
         runner::{
             OnToolPermission, ToolInvocationExecutor, ToolPermissionDecision, ToolPermissionPhase,
             tool_execution::ToolExecutionOutcome,
         },
-        tool_registry::{AgentTool, ToolRegistry, ToolResultPersistence, Truncation},
+        tool_context::ToolExecutionContext,
+        tool_registry::{AgentTool, ToolRegistry},
     },
 };
 
@@ -43,35 +44,53 @@ impl AgentTool for ImageTool {
         json!({"type": "object", "properties": {}})
     }
 
-    fn result_persistence(&self, _: &Value) -> ToolResultPersistence {
-        ToolResultPersistence::Off
-    }
-
-    fn truncation(&self, _: &Value) -> Truncation {
-        Truncation::Off
+    fn in_context_result_bytes(&self, _: &Value) -> Option<usize> {
+        Some(128)
     }
 
     async fn execute(&self, _: Value) -> anyhow::Result<Value> {
-        Ok(json!({"data": "A".repeat(1024)}))
+        Ok(json!({"text": "caption ".repeat(32), "data": "A".repeat(1024)}))
     }
 
-    async fn take_result_image(&self, result: &mut Value) -> anyhow::Result<Option<ToolImage>> {
-        let base64 = result["data"].take().as_str().unwrap().to_owned();
-        Ok(Some(ToolImage {
-            media_type: "image/png".into(),
-            width: 96,
-            height: 64,
-            base64,
-        }))
+    async fn execute_for_runner(
+        &self,
+        params: Value,
+        _: &ToolExecutionContext,
+    ) -> anyhow::Result<RawToolResult> {
+        self.execute(params).await.map(RawToolResult::WithImages)
+    }
+
+    async fn take_result_blocks(
+        &self,
+        result: &mut Value,
+    ) -> anyhow::Result<Option<ToolResultBlocks>> {
+        if result.is_string() {
+            return Ok(None);
+        }
+        let base64 = result["data"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("invalid image data"))?
+            .to_owned();
+        let text = result["text"].as_str().unwrap().to_owned();
+        *result = Value::String(text.clone());
+        let blocks = vec![ToolResultBlock::Text { text }, ToolResultBlock::Image {
+            image: ToolImage {
+                media_type: "image/png".into(),
+                width: 96,
+                height: 64,
+                base64,
+            },
+        }];
+        Ok(Some(blocks.try_into().unwrap()))
     }
 }
 
-struct BlockResult;
+struct ResultHook(Option<Value>);
 
 #[async_trait]
-impl HookHandler for BlockResult {
+impl HookHandler for ResultHook {
     fn name(&self) -> &str {
-        "block-result"
+        "result-hook"
     }
 
     fn events(&self) -> &[HookEvent] {
@@ -83,7 +102,10 @@ impl HookHandler for BlockResult {
         _: HookEvent,
         _: &HookPayload,
     ) -> chelix_common::error::Result<HookAction> {
-        Ok(HookAction::Block("private".into()))
+        Ok(match &self.0 {
+            Some(value) => HookAction::ModifyPayload(value.clone()),
+            None => HookAction::Block("private".into()),
+        })
     }
 }
 
@@ -91,7 +113,7 @@ async fn invoke(
     supports_tool_images: bool,
     hooks: Option<Arc<HookRegistry>>,
     permission: Option<OnToolPermission>,
-) -> (ToolExecutionOutcome, ToolLifecycleUpdate) {
+) -> (ToolExecutionOutcome, ToolLifecycleUpdate, bool) {
     let mut tools = ToolRegistry::new();
     tools.register(Box::new(ImageTool));
     let dir = tempfile::tempdir().unwrap();
@@ -132,26 +154,29 @@ async fn invoke(
         .await
         .unwrap();
     let terminal = events.lock().unwrap().pop().unwrap().lifecycle.update;
-    (outcome, terminal)
+    (outcome, terminal, store.session_dir("t:1").exists())
 }
 
 #[tokio::test]
 async fn approved_image_reaches_the_outcome_and_completed_intact() {
-    let (outcome, terminal) = invoke(true, None, None).await;
-    let ToolResultContent::Image { image } = outcome.result else {
-        panic!("expected image")
+    let (outcome, terminal, persisted) = invoke(true, None, None).await;
+    let ToolResultContent::Blocks { blocks } = outcome.result else {
+        panic!("expected image blocks")
     };
-    assert_eq!(image.base64, "A".repeat(1024));
     assert!(
-        matches!(terminal, ToolLifecycleUpdate::Completed { success: true, image: Some(saved), .. } if saved == image)
+        matches!(blocks.blocks(), [ToolResultBlock::Text { text }, ToolResultBlock::Image { image }] if text == &"caption ".repeat(32) && image.base64 == "A".repeat(1024))
     );
+    assert!(
+        matches!(terminal, ToolLifecycleUpdate::Completed { success: true, result: Some(text), image: Some(saved), .. } if saved == blocks && text == "caption ".repeat(32))
+    );
+    assert!(!persisted);
 }
 
 #[tokio::test]
 async fn blocked_result_returns_the_hook_error() {
     let mut hooks = HookRegistry::new();
-    hooks.register(Arc::new(BlockResult));
-    let (outcome, terminal) = invoke(true, Some(Arc::new(hooks)), None).await;
+    hooks.register(Arc::new(ResultHook(None)));
+    let (outcome, terminal, _) = invoke(true, Some(Arc::new(hooks)), None).await;
     assert!(
         matches!(outcome.result, ToolResultContent::Text(text) if text.contains("blocked by hook: private"))
     );
@@ -159,6 +184,29 @@ async fn blocked_result_returns_the_hook_error() {
         image: None,
         ..
     }));
+}
+
+#[tokio::test]
+async fn replacement_text_uses_the_tools_regular_policy() {
+    let mut hooks = HookRegistry::new();
+    hooks.register(Arc::new(ResultHook(Some(json!("replacement")))));
+    let (outcome, _, persisted) = invoke(true, Some(Arc::new(hooks)), None).await;
+    assert_eq!(outcome.result, ToolResultContent::text("replacement"));
+    assert!(persisted);
+}
+
+#[tokio::test]
+async fn extraction_error_completes_the_failed_call() {
+    let mut hooks = HookRegistry::new();
+    hooks.register(Arc::new(ResultHook(Some(json!({"data":null})))));
+    let (outcome, terminal, _) = invoke(true, Some(Arc::new(hooks)), None).await;
+    assert!(!outcome.success);
+    assert!(
+        matches!(outcome.result, ToolResultContent::Text(text) if text.contains("invalid image data"))
+    );
+    assert!(
+        matches!(terminal, ToolLifecycleUpdate::Completed { success:false, image:None, error:Some(reason), .. } if reason.contains("invalid image data"))
+    );
 }
 
 #[tokio::test]
@@ -173,7 +221,7 @@ async fn denied_image_returns_the_after_result_decision() {
             })
         })
     });
-    let (outcome, terminal) = invoke(true, None, Some(permission)).await;
+    let (outcome, terminal, _) = invoke(true, None, Some(permission)).await;
     assert!(matches!(outcome.result, ToolResultContent::Text(text) if text.contains("private")));
     assert!(matches!(terminal, ToolLifecycleUpdate::Completed {
         success: false,
@@ -184,7 +232,7 @@ async fn denied_image_returns_the_after_result_decision() {
 
 #[tokio::test]
 async fn unsupported_image_returns_a_tool_error() {
-    let (outcome, terminal) = invoke(false, None, None).await;
+    let (outcome, terminal, _) = invoke(false, None, None).await;
     assert!(!outcome.success);
     assert!(
         matches!(outcome.result, ToolResultContent::Text(text) if text.contains("does not support tool result images"))

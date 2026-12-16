@@ -8,8 +8,9 @@ use {
     crate::{
         error::{Error, Result},
         traits::McpClientTrait,
-        types::{McpToolDef, ToolContent},
+        types::{McpToolDef, ToolContent, ToolsCallResult},
     },
+    chelix_common::tool_lifecycle::RawToolResult,
     chelix_config::schema::McpServerId,
 };
 
@@ -101,7 +102,7 @@ pub trait McpAgentTool: Send + Sync {
     fn name(&self) -> &str;
     fn description(&self) -> &str;
     fn parameters_schema(&self) -> serde_json::Value;
-    async fn execute(&self, params: serde_json::Value) -> Result<serde_json::Value>;
+    async fn execute(&self, params: serde_json::Value) -> Result<RawToolResult>;
 }
 
 #[async_trait]
@@ -118,7 +119,7 @@ impl McpAgentTool for McpToolBridge {
         self.input_schema.clone()
     }
 
-    async fn execute(&self, params: serde_json::Value) -> Result<serde_json::Value> {
+    async fn execute(&self, params: serde_json::Value) -> Result<RawToolResult> {
         // Clean up arguments before forwarding to the MCP server:
         // 1. Strip internal metadata keys (e.g. _session_key) injected by the
         //    agent runner — these break servers with strict validation.
@@ -135,40 +136,48 @@ impl McpAgentTool for McpToolBridge {
         };
 
         let client = self.client.read().await;
-        let result = client.call_tool(&self.original_name, params).await?;
+        tool_result(client.call_tool(&self.original_name, params).await?)
+    }
+}
 
-        if result.is_error {
-            let text = result
-                .content
-                .iter()
-                .filter_map(|c| match c {
-                    ToolContent::Text { text } => Some(text.as_str()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
-            return Err(Error::message(format!("MCP tool error: {text}")));
-        }
-
-        // Flatten text content into a single JSON value.
-        let texts: Vec<&str> = result
+fn tool_result(mut result: ToolsCallResult) -> Result<RawToolResult> {
+    if result.is_error {
+        let text = text_items(&result.content).join("\n");
+        return Err(Error::message(format!("MCP tool error: {text}")));
+    }
+    if result
+        .content
+        .iter()
+        .any(|item| matches!(item, ToolContent::Image { .. }))
+    {
+        result
             .content
-            .iter()
-            .filter_map(|c| match c {
-                ToolContent::Text { text } => Some(text.as_str()),
-                _ => None,
-            })
-            .collect();
+            .retain(|item| !matches!(item, ToolContent::Resource { .. }));
+        return Ok(RawToolResult::WithImages(
+            serde_json::json!({ "content": result.content }),
+        ));
+    }
+    Ok(RawToolResult::Value(text_result(&result.content)))
+}
 
-        if texts.len() == 1 {
-            // Try to parse as JSON first.
-            if let Ok(val) = serde_json::from_str(texts[0]) {
-                return Ok(val);
-            }
-            Ok(serde_json::Value::String(texts[0].to_string()))
-        } else {
-            Ok(serde_json::json!({ "content": texts }))
-        }
+fn text_items(content: &[ToolContent]) -> Vec<&str> {
+    content
+        .iter()
+        .filter_map(|item| match item {
+            ToolContent::Text { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Render the text portion of an MCP response for the agent lifecycle.
+#[must_use]
+pub fn text_result(content: &[ToolContent]) -> serde_json::Value {
+    let texts = text_items(content);
+    match texts.as_slice() {
+        [text] => serde_json::from_str(text)
+            .unwrap_or_else(|_| serde_json::Value::String((*text).to_owned())),
+        _ => serde_json::json!({ "content": texts }),
     }
 }
 
@@ -183,6 +192,32 @@ mod tests {
         std::sync::Arc,
         tokio::sync::RwLock,
     };
+
+    #[test]
+    fn image_content_and_text_with_the_same_json_keep_their_types() -> Result<()> {
+        let result = tool_result(ToolsCallResult {
+            content: vec![ToolContent::Image {
+                data: "AQID".into(),
+                mime_type: "image/png".into(),
+            }],
+            is_error: false,
+        })?;
+        let RawToolResult::WithImages(image) = result else {
+            panic!("expected image content")
+        };
+        assert_eq!(
+            image,
+            serde_json::json!({"content":[{"type":"image","data":"AQID","mimeType":"image/png"}]})
+        );
+        let text = tool_result(ToolsCallResult {
+            content: vec![ToolContent::Text {
+                text: image.to_string(),
+            }],
+            is_error: false,
+        })?;
+        assert!(matches!(text, RawToolResult::Value(value) if value == image));
+        Ok(())
+    }
 
     /// Mock MCP client that records the arguments passed to `call_tool`.
     struct MockMcpClient {

@@ -13,7 +13,10 @@ use crate::{
     },
 };
 
-use chelix_agents::model::{ChatMessage, CompletionOptions, StreamEvent};
+use chelix_agents::{
+    model::{ChatMessage, CompletionOptions, StreamEvent},
+    multimodal::ToolResultBlock,
+};
 
 use super::OpenAiProvider;
 
@@ -27,7 +30,9 @@ impl OpenAiProvider {
         options: CompletionOptions,
     ) -> Pin<Box<dyn Stream<Item = StreamEvent> + Send + '_>> {
         Box::pin(async_stream::stream! {
-            let tool_image_count = messages.iter().filter_map(ChatMessage::tool_image).count();
+            let tool_image_count = messages.iter().filter_map(ChatMessage::tool_blocks)
+                .flat_map(|(_, blocks)| blocks.blocks())
+                .filter(|block| matches!(block, ToolResultBlock::Image { .. })).count();
             let (instructions, input) = split_responses_instructions_and_input(messages);
             let mut body = serde_json::json!({
                 "model": self.model,
@@ -383,7 +388,7 @@ mod tests {
         },
         chelix_agents::{
             model::{ChatMessage, LlmProvider, StreamEvent, ToolCall},
-            multimodal::ToolResultContent,
+            multimodal::{ToolResultBlock, ToolResultContent},
         },
         chelix_common::{ProviderSegmentOutcome, tool_lifecycle::ToolImage},
         futures::StreamExt,
@@ -473,21 +478,55 @@ mod tests {
             argument_diagnostic: None,
         };
         let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        let image = ToolImage {
+            media_type: "image/png".into(),
+            width: 1,
+            height: 1,
+            base64: png.into(),
+        };
         let result = ChatMessage::Tool {
             tool_call_id: call.id.clone(),
-            content: ToolResultContent::Image {
-                image: ToolImage {
-                    media_type: "image/png".into(),
-                    width: 1,
-                    height: 1,
-                    base64: png.into(),
-                },
+            content: ToolResultContent::Blocks {
+                blocks: image.clone().into(),
+            },
+        };
+        let snapshot = ToolCall {
+            id: "call_43".into(),
+            name: "mcp__browser__snapshot".into(),
+            arguments: serde_json::json!({}),
+            argument_diagnostic: None,
+        };
+        let blue = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVQI12NkYPjPwMAAAAQKAQHG3MtRAAAAAElFTkSuQmCC";
+        let snapshots = ChatMessage::Tool {
+            tool_call_id: snapshot.id.clone(),
+            content: ToolResultContent::Blocks {
+                blocks: vec![
+                    ToolResultBlock::Text {
+                        text: "before".into(),
+                    },
+                    ToolResultBlock::Image {
+                        image: image.clone(),
+                    },
+                    ToolResultBlock::Text {
+                        text: "after".into(),
+                    },
+                    ToolResultBlock::Image {
+                        image: ToolImage {
+                            width: 2,
+                            base64: blue.into(),
+                            ..image
+                        },
+                    },
+                ]
+                .try_into()
+                .unwrap(),
             },
         };
         let events: Vec<_> = provider
             .stream(vec![
-                ChatMessage::assistant_with_tools(None, vec![call]),
+                ChatMessage::assistant_with_tools(None, vec![call, snapshot]),
                 result,
+                snapshots,
             ])
             .collect()
             .await;
@@ -499,9 +538,16 @@ mod tests {
             request["input"],
             serde_json::json!([
                 {"type": "function_call", "name": "read_media", "call_id": "call_42", "arguments": arguments.to_string()},
+                {"type": "function_call", "name": "mcp__browser__snapshot", "call_id": "call_43", "arguments": "{}"},
                 {"type": "function_call_output", "call_id": "call_42", "output": [{
                     "type": "input_image", "image_url": format!("data:image/png;base64,{png}"), "detail": "high"
-                }]}
+                }]},
+                {"type":"function_call_output", "call_id":"call_43", "output":[
+                    {"type":"input_text","text":"before"},
+                    {"type":"input_image","image_url":format!("data:image/png;base64,{png}"),"detail":"high"},
+                    {"type":"input_text","text":"after"},
+                    {"type":"input_image","image_url":format!("data:image/png;base64,{blue}"),"detail":"high"}
+                ]}
             ])
         );
     }
